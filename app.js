@@ -1,4 +1,4 @@
-/* app.js — MoA 전체 페이지 통합 인터랙션 (기본 PIP 플레이어 + YouTube 전체화면 지원 PIP 플레이어 분리) */
+/* app.js — MoA 전체 페이지 통합 인터랙션 (YouTube 실제 제목/채널명 자동 동기화 포함) */
 (function () {
   const PREFS_KEY = 'moa_pip_prefs_v4';
   const SUB_KEY = 'moa_pass_subscribed';
@@ -96,6 +96,30 @@
     document.querySelectorAll('.side-ad-rail, .sponsor-banner').forEach((el) => {
       el.style.display = 'none';
     });
+  }
+
+  /* YouTube 실제 영상 제목 & 유튜버(채널) 이름을 자동 동기화 */
+  async function syncYoutubeOEmbedMetadata(onUpdated) {
+    const contents = (window.MOA_DATA && Array.isArray(window.MOA_DATA.contents))
+      ? window.MOA_DATA.contents
+      : [];
+    const ytItems = contents.filter((c) => c.youtubeId);
+    if (!ytItems.length) return;
+
+    await Promise.all(ytItems.map(async (item) => {
+      try {
+        const targetUrl = `https://www.youtube.com/watch?v=${item.youtubeId}`;
+        const res = await fetch(`https://www.youtube.com/oembed?url=${encodeURIComponent(targetUrl)}&format=json`);
+        if (!res.ok) return;
+        const meta = await res.json();
+        if (meta.title) item.title = meta.title;
+        if (meta.author_name) item.channelName = meta.author_name;
+      } catch (e) {
+        // 네트워크 차단 시 data.js 기본값 유지
+      }
+    }));
+
+    if (typeof onUpdated === 'function') onUpdated();
   }
 
   /* 매끄럽게 이어지는 단일 구조 아바타 SVG */
@@ -238,7 +262,13 @@
       if (heroPlatform) heroPlatform.textContent = item.platform;
       if (heroGenre) heroGenre.textContent = `${item.genre} · ${item.year}`;
       if (heroTitle) heroTitle.textContent = item.title;
-      if (heroDesc) heroDesc.textContent = item.summary;
+      if (heroDesc) {
+        if (item.platform === 'YouTube' && item.channelName) {
+          heroDesc.textContent = `유튜버: ${item.channelName}`;
+        } else {
+          heroDesc.textContent = item.summary || '';
+        }
+      }
 
       if (heroWatchBtn) {
         heroWatchBtn.textContent = '바로가기';
@@ -299,7 +329,8 @@
         const matchQuery = !q ||
           item.title.toLowerCase().includes(q) ||
           item.genre.toLowerCase().includes(q) ||
-          item.platform.toLowerCase().includes(q);
+          item.platform.toLowerCase().includes(q) ||
+          (item.channelName && item.channelName.toLowerCase().includes(q));
         return matchPlatform && matchQuery;
       });
 
@@ -314,8 +345,16 @@
       grid.innerHTML = filtered.map((item) => {
         const targetHref = item.demoUrl || `player.html?id=${item.id}`;
         const btnHtml = item.isDemo
-          ? `<a href="${targetHref}" class="btn btn-secondary btn-sm" style="width:100%;">바로가기</a>`
-          : `<a href="${item.officialUrl}" target="_blank" rel="noopener noreferrer" class="btn btn-secondary btn-sm" style="width:100%;">바로가기</a>`;
+          ? `<a href="${targetHref}" class="btn btn-secondary btn-sm" style="width:100%; margin-top:auto;">바로가기</a>`
+          : `<a href="${item.officialUrl}" target="_blank" rel="noopener noreferrer" class="btn btn-secondary btn-sm" style="width:100%; margin-top:auto;">바로가기</a>`;
+
+        // YouTube 콘텐츠는 부가설명 대신 유튜버(채널) 이름만 깔끔하게 표기
+        const subInfoHtml = item.platform === 'YouTube'
+          ? `<div style="font-size:13px; color:#cbd5e1; font-weight:600; margin:0 0 16px; display:flex; align-items:center; gap:6px;">
+               <span style="display:inline-block; width:7px; height:7px; border-radius:50%; background:#ef4444;"></span>
+               <span>${item.channelName || 'YouTube 크리에이터'}</span>
+             </div>`
+          : `<p>${item.summary || ''}</p>`;
 
         return `
           <article class="poster-card">
@@ -326,7 +365,7 @@
             <div class="poster-info">
               <div class="poster-meta">${item.genre} · ${item.year} (${item.duration})</div>
               <h3>${item.title}</h3>
-              <p>${item.summary}</p>
+              ${subInfoHtml}
               ${btnHtml}
             </div>
           </article>
@@ -351,6 +390,12 @@
     }
 
     renderGrid();
+
+    // 실제 유튜브 제목 및 유튜버 이름 비동기 동기화 후 화면 갱신
+    syncYoutubeOEmbedMetadata(() => {
+      renderHero(slideIdx);
+      renderGrid();
+    });
   }
 
   /* 2-A. 기본 PIP 플레이어 (player.html) */
@@ -693,6 +738,18 @@
     const stage = document.getElementById('ottStage');
     const pipBox = document.getElementById('pipWidget');
     if (!stage || !pipBox) return;
+
+    // youtube.html 상단 제목도 실제 유튜브 제목 & 유튜버 이름과 동기화
+    syncYoutubeOEmbedMetadata(() => {
+      const contents = (window.MOA_DATA && Array.isArray(window.MOA_DATA.contents)) ? window.MOA_DATA.contents : [];
+      const ytItem = contents.find((c) => c.youtubeId === YOUTUBE_VIDEO_ID);
+      const headingEl = document.querySelector('#youtubePlayerRoot h1');
+      const subEl = document.querySelector('#youtubePlayerRoot p');
+      if (ytItem && headingEl) headingEl.textContent = ytItem.title;
+      if (ytItem && subEl && ytItem.channelName) {
+        subEl.textContent = `유튜버: ${ytItem.channelName} · PIP 창에 마우스를 올려 세부 설정을 조정하거나 전체화면으로 감상하세요.`;
+      }
+    });
 
     const prefs = getPrefs();
     let currentMood = 'smile';
