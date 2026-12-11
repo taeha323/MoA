@@ -1,4 +1,4 @@
-/* app.js — MoA 전체 페이지 통합 인터랙션 (투명 PNG 아바타 & 설정창 크기 고정) */
+/* app.js — MoA 전체 페이지 통합 인터랙션 (투명 PNG 아바타 & 설정창 위치·크기 완전 고정) */
 (function () {
   const PREFS_KEY = 'moa_pip_prefs_v5';
   const SUB_KEY = 'moa_pass_subscribed';
@@ -95,7 +95,7 @@
     }
   }
 
-  /* 투명 PNG 아바타 모션 + 상단 짙은 바 제거 + 설정창 크기·높이 고정 CSS */
+  /* 투명 PNG 아바타 모션 + 상단 짙은 바 제거 + 독립 고정 설정창 CSS */
   function injectAvatarMotionStyles() {
     if (document.getElementById('moaAvatarMotionStyles')) return;
     const style = document.createElement('style');
@@ -110,6 +110,7 @@
       }
       #pipWidget.pip-widget {
         overflow: visible !important;
+        z-index: 25 !important;
       }
       #liveDemoPip.pip-widget.bg-transparent,
       #pipWidget.pip-widget.bg-transparent {
@@ -137,16 +138,19 @@
         box-shadow: 0 2px 6px rgba(0, 0, 0, 0.3) !important;
       }
 
-      /* PIP 크기를 조절해도 햄버거 설정창은 항상 원래 100% 크기와 전체 높이를 유지 */
-      #pipWidget .pip-popover {
-        z-index: 40 !important;
-        width: 256px !important;
+      /* 설정창을 비디오 스테이지(#ottStage) 직속 고정 레이어로 분리해 크기·위치 고정 */
+      #ottStage > #pipPopover.pip-popover,
+      #pipPopover.pip-popover {
+        position: absolute !important;
+        right: auto !important;
+        bottom: auto !important;
+        z-index: 60 !important;
+        width: 260px !important;
         height: auto !important;
         min-height: fit-content !important;
         max-height: none !important;
         overflow: visible !important;
-        transform: scale(calc(1 / var(--pip-scale, 1))) !important;
-        transform-origin: top right !important;
+        transform: none !important;
         background: rgba(13, 18, 30, 0.96) !important;
         border: 1px solid rgba(129, 140, 248, 0.35) !important;
         border-radius: 16px !important;
@@ -154,8 +158,11 @@
         padding: 16px !important;
         box-sizing: border-box !important;
       }
-      #pipWidget.popover-right .pip-popover {
-        transform-origin: top left !important;
+      #ottStage > #pipPopover.pip-popover:not(.is-open) {
+        display: none !important;
+      }
+      #ottStage > #pipPopover.pip-popover.is-open {
+        display: block !important;
       }
 
       #liveDemoPip .avatar-figure,
@@ -823,7 +830,13 @@
   function initYoutubePlayer() {
     const stage = document.getElementById('ottStage');
     const pipBox = document.getElementById('pipWidget');
+    const popover = document.getElementById('pipPopover');
     if (!stage || !pipBox) return;
+
+    /* 설정창을 PIP 박스 밖(#ottStage 직속)으로 분리하여 PIP 크기 변경 시 밀림/변형 방지 */
+    if (popover && popover.parentElement !== stage) {
+      stage.appendChild(popover);
+    }
 
     syncYoutubeOEmbedMetadata(() => {
       const contents = (window.MOA_DATA && Array.isArray(window.MOA_DATA.contents)) ? window.MOA_DATA.contents : [];
@@ -859,11 +872,26 @@
       }
     ];
 
-    function updatePopoverSide() {
+    /* 햄버거 메뉴를 열 때의 PIP 위치 기준으로 설정창 좌표를 1회 고정 배치 */
+    function positionPopoverOnce() {
+      if (!popover) return;
       const stageRect = stage.getBoundingClientRect();
       const pipRect = pipBox.getBoundingClientRect();
-      const spaceLeft = pipRect.left - stageRect.left;
-      pipBox.classList.toggle('popover-right', spaceLeft < 280);
+      const popWidth = 260;
+      const gap = 12;
+
+      let left = (pipRect.left - stageRect.left) - popWidth - gap;
+      if (left < 12) {
+        left = (pipRect.right - stageRect.left) + gap;
+      }
+      left = Math.max(12, Math.min(left, stageRect.width - popWidth - 12));
+
+      let top = pipRect.top - stageRect.top;
+      const maxTop = Math.max(12, stageRect.height - (popover.offsetHeight || 420) - 12);
+      top = Math.max(12, Math.min(top, maxTop));
+
+      popover.style.left = `${Math.round(left)}px`;
+      popover.style.top = `${Math.round(top)}px`;
     }
 
     function applyPipStyles(forceRebuildAvatar) {
@@ -932,8 +960,6 @@
       if (ytPlayer && typeof ytPlayer.setPlaybackRate === 'function') {
         try { ytPlayer.setPlaybackRate(Number(prefs.speed) || 1.0); } catch (e) {}
       }
-
-      updatePopoverSide();
     }
 
     if (document.getElementById('ytPlayer')) {
@@ -1074,7 +1100,6 @@
       savePrefs(prefs);
     });
 
-    const popover = document.getElementById('pipPopover');
     const btnMenu = document.getElementById('btnPipMenu');
     const btnClosePopover = document.getElementById('btnClosePopover');
     const btnPipClose = document.getElementById('btnPipClose');
@@ -1082,25 +1107,34 @@
 
     btnMenu?.addEventListener('click', (e) => {
       e.stopPropagation();
-      updatePopoverSide();
       const isOpen = popover.classList.toggle('is-open');
       pipBox.classList.toggle('menu-open', isOpen);
       popover.setAttribute('aria-hidden', String(!isOpen));
+      if (isOpen) {
+        positionPopoverOnce();
+      }
     });
 
     btnClosePopover?.addEventListener('click', () => {
       popover.classList.remove('is-open');
       pipBox.classList.remove('menu-open');
+      popover.setAttribute('aria-hidden', 'true');
     });
 
     btnPipClose?.addEventListener('click', () => {
       prefs.enabled = false;
+      popover.classList.remove('is-open');
+      pipBox.classList.remove('menu-open');
       savePrefs(prefs);
       applyPipStyles(false);
     });
 
     btnTogglePip?.addEventListener('click', () => {
       prefs.enabled = !prefs.enabled;
+      if (!prefs.enabled) {
+        popover.classList.remove('is-open');
+        pipBox.classList.remove('menu-open');
+      }
       savePrefs(prefs);
       applyPipStyles(false);
     });
