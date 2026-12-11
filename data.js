@@ -17,12 +17,12 @@ window.MOA_DATA = {
     {
       id: 7,
       youtubeId: '3baTA3lOho4',
-      title: '글로벌 TOP10 🔥 "연쇄살인사건" 용의자가 경찰이라는 소재 + 미친 캐스팅으로 공개와 동시에 "웰메이드"라는 평가...',
-      channelName: 'YouTube 크리에이터',
+      title: '🔥 넷플릭스 글로벌 TOP10 🔥 "연쇄살인사건" 용의자가 경찰이라는 소재 + 미친 캐스팅으로 공개와 동시에 "웰메이드"라는 평가를 받은 레전드 명작...ㄷㄷ',
+      channelName: '드림텔러 DREAM TELLER',
       platform: 'YouTube',
       genre: '영화 리뷰 · 스릴러',
       year: 2026,
-      duration: '15분',
+      duration: '50분',
       isDemo: true,
       demoUrl: 'youtube.html',
       officialUrl: 'youtube.html',
@@ -99,6 +99,8 @@ window.MOA_DATA = {
       title: '아바타 배경 투명도 40%로 낮추니까 어두운 밤 장면도 전혀 안 가리네요!',
       body: '기존 수어 방송은 네모난 박스가 화면 구석을 너무 많이 가려서 답답했는데, 모아 PIP는 배경만 반투명하게 조절하고 원하는 구석으로 드래그할 수 있어서 몰입감이 훨씬 좋습니다.',
       likes: 18,
+      dislikes: 1,
+      isMine: false,
       createdAt: '2시간 전'
     },
     {
@@ -108,6 +110,8 @@ window.MOA_DATA = {
       title: '드라마에서 "설렌다 / 두근거린다" 표현할 때 표정 변화가 포인트인가요?',
       body: '서연 아바타로 로맨스 드라마를 보는데 손동작과 함께 눈썹이랑 입꼬리 표정이 같이 바뀌어서 감정 전달이 훨씬 잘 되네요. 비수지 기호(표정) 차이 팁이 궁금합니다!',
       likes: 12,
+      dislikes: 0,
+      isMine: false,
       createdAt: '5시간 전'
     },
     {
@@ -117,6 +121,8 @@ window.MOA_DATA = {
       title: '이번 주말 KSL 수어 지원 영화 같이 보고 수어 단어 정리하실 분 모집합니다',
       body: '모아 플레이어 하단 수어 문장(Gloss) 자막을 켜두고 주요 감정 어휘 20개를 같이 정리해 보려고 합니다. 초보자도 환영합니다!',
       likes: 9,
+      dislikes: 0,
+      isMine: false,
       createdAt: '어제'
     }
   ]
