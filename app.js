@@ -1,4 +1,4 @@
-/* app.js — MoA 전체 페이지 통합 인터랙션 (v20261211_1: 와이드 YouTube 플레이어 + 호버 햄버거 PIP + 독립 PIP 분리) */
+/* app.js — MoA 전체 페이지 통합 인터랙션 (기본 PIP 플레이어 + YouTube 전체화면 지원 PIP 플레이어 분리) */
 (function () {
   const PREFS_KEY = 'moa_pip_prefs_v4';
   const SUB_KEY = 'moa_pass_subscribed';
@@ -98,7 +98,7 @@
     });
   }
 
-  /* 매끄럽게 이어지는 단일 구조 아바타 SVG (손목과 팔이 절대 끊어지지 않는 곡선 일체형) */
+  /* 매끄럽게 이어지는 단일 구조 아바타 SVG */
   function buildSmoothAvatarSVG(charKey, mood) {
     const c = AVATAR_META[charKey] || AVATAR_META.moa;
     const m = mood || 'smile';
@@ -146,17 +146,14 @@
           </linearGradient>
         </defs>
 
-        <!-- 뒷머리 -->
         ${hairBackSvg}
 
-        <!-- 상반신 -->
         <g>
           <path d="M 48 156 C 50 107 64 86 85 83 L 115 83 C 136 86 150 107 152 156 Z" fill="url(#outfitGrad_${charKey})"/>
           <path d="M 86 83 L 100 105 L 114 83 L 107 82.5 L 100 94 L 93 82.5 Z" fill="${c.outfitAccent}" opacity="0.9"/>
           <path d="M 92 67 L 92 84 Q 100 90 108 84 L 108 67 Z" fill="url(#skinGrad_${charKey})"/>
         </g>
 
-        <!-- 얼굴 -->
         <g class="av-head-group">
           <path d="M 79 37 C 79 22 121 22 121 37 C 121 54 112 69 100 70 C 88 69 79 54 79 37 Z" fill="url(#skinGrad_${charKey})"/>
           <ellipse cx="86" cy="51.5" rx="4.6" ry="2.6" fill="${c.blush}"/>
@@ -177,14 +174,12 @@
           ${hairFrontSvg}
         </g>
 
-        <!-- 왼팔·왼손목·왼손 일체형 -->
         <g class="av-limb-left">
           <path d="M 65 130 L 65 104 C 65 97 77 97 77 104 L 77 108 C 80 106.5 83 108.5 82 112 C 81 114.5 78.5 115.5 77 116 L 77 130 Z" fill="url(#skinGrad_${charKey})"/>
           <path d="M 62 122 C 62 118.5 80 118.5 80 122 L 82 162 L 60 162 Z" fill="${c.outfit}"/>
           <path d="M 62.5 121.5 Q 71 119 79.5 121.5" stroke="${c.outfitAccent}" stroke-width="2.6" stroke-linecap="round" fill="none"/>
         </g>
 
-        <!-- 오른팔·오른손목·오른손 일체형 -->
         <g class="av-limb-right">
           <path d="M 135 127 L 135 101 C 135 94 123 94 123 101 L 123 105 C 120 103.5 117 105.5 118 109 C 119 111.5 121.5 112.5 123 113 L 123 127 Z" fill="url(#skinGrad_${charKey})"/>
           <path d="M 138 119 C 138 115.5 120 115.5 120 119 L 118 162 L 140 162 Z" fill="${c.outfit}"/>
@@ -248,7 +243,7 @@
       if (heroWatchBtn) {
         heroWatchBtn.textContent = '바로가기';
         if (item.isDemo) {
-          heroWatchBtn.href = 'player.html?id=1';
+          heroWatchBtn.href = item.demoUrl || `player.html?id=${item.id}`;
           heroWatchBtn.removeAttribute('target');
           heroWatchBtn.removeAttribute('rel');
         } else {
@@ -317,8 +312,9 @@
       }
 
       grid.innerHTML = filtered.map((item) => {
+        const targetHref = item.demoUrl || `player.html?id=${item.id}`;
         const btnHtml = item.isDemo
-          ? `<a href="player.html?id=${item.id}" class="btn btn-secondary btn-sm" style="width:100%;">바로가기</a>`
+          ? `<a href="${targetHref}" class="btn btn-secondary btn-sm" style="width:100%;">바로가기</a>`
           : `<a href="${item.officialUrl}" target="_blank" rel="noopener noreferrer" class="btn btn-secondary btn-sm" style="width:100%;">바로가기</a>`;
 
         return `
@@ -357,8 +353,343 @@
     renderGrid();
   }
 
-  /* 2. 와이드 OTT 플레이어 (player.html) — YouTube 공식 임베드 + 호버 햄버거 PIP + 외부 탭용 독립 PIP 분리 */
-  function initPlayer() {
+  /* 2-A. 기본 PIP 플레이어 (player.html) */
+  function initStandardPlayer() {
+    const root = document.getElementById('playerPageRoot');
+    if (!root) return;
+
+    const params = new URLSearchParams(window.location.search);
+    const id = Number(params.get('id')) || 1;
+    const contents = (window.MOA_DATA && window.MOA_DATA.contents) || [];
+    const item = contents.find((c) => c.id === id) || contents[0] || {
+      title: '모아 (MoA) — 배리어프리 시네마 시연작',
+      platform: '모아',
+      genre: 'MOA 오리지널 · 실시간 수어 시연',
+      summary: '공식 OTT 스트리밍 위에 실시간 AI 수어 아바타를 PIP로 동기화하는 MoA 핵심 시연 영상입니다.',
+      poster: 'https://images.unsplash.com/photo-1536440136628-849c177e76a1?auto=format&fit=crop&w=1200&q=80'
+    };
+
+    const titleEl = document.getElementById('playerTitle');
+    const metaEl = document.getElementById('playerMeta');
+    const summaryEl = document.getElementById('playerSummary');
+    const videoEl = document.getElementById('demoVideoEl');
+    const screenBox = document.getElementById('demoPlayerScreen') || (videoEl ? videoEl.parentElement : null);
+    const playPauseBtn = document.getElementById('videoPlayPauseBtn');
+    const seekBar = document.getElementById('videoSeekBar');
+    const timeText = document.getElementById('videoTimeText');
+    const dialogueEl = document.getElementById('playerDialogue');
+    const glossEl = document.getElementById('playerGloss');
+
+    if (titleEl) titleEl.textContent = item.title;
+    if (metaEl) metaEl.textContent = `${item.platform} · ${item.genre}`;
+    if (summaryEl) summaryEl.textContent = item.summary;
+
+    const prefs = getPrefs();
+    let currentMood = 'smile';
+    let suppressNextScreenClick = false;
+
+    const pipBox = document.getElementById('liveDemoPip');
+    const pipToggle = document.getElementById('demoPipToggle');
+    const charBtns = document.querySelectorAll('.char-btn[data-char]');
+    const charActiveText = document.getElementById('demoCharActiveLabel');
+    const scaleRange = document.getElementById('demoScaleRange');
+    const scaleLabel = document.getElementById('demoScaleLabel');
+    const opacityRange = document.getElementById('demoOpacityRange');
+    const opacityLabel = document.getElementById('demoOpacityLabel');
+    const bgOpacityRange = document.getElementById('demoBgOpacityRange');
+    const bgOpacityLabel = document.getElementById('demoBgOpacityLabel');
+    const speedRange = document.getElementById('demoSpeedRange');
+    const speedLabel = document.getElementById('demoSpeedLabel');
+    const saveBtn = document.getElementById('demoSavePrefsBtn');
+    const saveStatus = document.getElementById('demoSaveStatus');
+
+    function applyPipStyles(forceRebuildAvatar) {
+      if (!pipBox) return;
+      pipBox.classList.toggle('is-hidden', !prefs.enabled);
+      pipBox.classList.remove('pos-top-left', 'pos-top-right', 'pos-bottom-left', 'pos-bottom-right', 'pos-custom');
+
+      if (prefs.position === 'custom' && typeof prefs.customX === 'number' && typeof prefs.customY === 'number') {
+        pipBox.classList.add('pos-custom');
+        pipBox.style.left = `${prefs.customX}px`;
+        pipBox.style.top = `${prefs.customY}px`;
+        pipBox.style.right = 'auto';
+        pipBox.style.bottom = 'auto';
+      } else {
+        pipBox.style.left = '';
+        pipBox.style.top = '';
+        pipBox.style.right = '';
+        pipBox.style.bottom = '';
+        pipBox.classList.add(`pos-${prefs.position || 'bottom-right'}`);
+      }
+
+      pipBox.style.transform = `scale(${prefs.scale / 100})`;
+      pipBox.style.setProperty('--pip-avatar-alpha', String((prefs.opacity ?? 95) / 100));
+      pipBox.style.setProperty('--pip-bg-alpha', String((prefs.bgOpacity ?? 75) / 100));
+
+      if (forceRebuildAvatar) {
+        applyAvatarCharacterTheme(pipBox, prefs.character, currentMood);
+      }
+
+      const meta = AVATAR_META[prefs.character] || AVATAR_META.moa;
+      if (charActiveText) charActiveText.textContent = `${meta.name} (${meta.tag})`;
+      charBtns.forEach((btn) => {
+        btn.classList.toggle('active', btn.getAttribute('data-char') === prefs.character);
+      });
+
+      if (pipToggle) {
+        pipToggle.textContent = prefs.enabled ? '아바타 ON' : '아바타 OFF';
+        pipToggle.classList.toggle('off', !prefs.enabled);
+      }
+      if (scaleRange) scaleRange.value = String(prefs.scale);
+      if (scaleLabel) scaleLabel.textContent = `${prefs.scale}%`;
+      if (opacityRange) opacityRange.value = String(prefs.opacity ?? 95);
+      if (opacityLabel) opacityLabel.textContent = `${prefs.opacity ?? 95}%`;
+      if (bgOpacityRange) bgOpacityRange.value = String(prefs.bgOpacity ?? 75);
+      if (bgOpacityLabel) bgOpacityLabel.textContent = `${prefs.bgOpacity ?? 75}%`;
+      if (speedRange) speedRange.value = String(prefs.speed);
+      if (speedLabel) speedLabel.textContent = `${Number(prefs.speed).toFixed(1)}x`;
+      if (videoEl) {
+        try { videoEl.playbackRate = Number(prefs.speed) || 1.0; } catch (e) {}
+      }
+    }
+
+    if (pipBox && screenBox) {
+      let dragging = false;
+      let startClientX = 0;
+      let startClientY = 0;
+      let startLeft = 0;
+      let startTop = 0;
+      let movedDistance = 0;
+
+      function beginDrag(clientX, clientY) {
+        const screenRect = screenBox.getBoundingClientRect();
+        const pipRect = pipBox.getBoundingClientRect();
+        startClientX = clientX;
+        startClientY = clientY;
+        startLeft = pipRect.left - screenRect.left;
+        startTop = pipRect.top - screenRect.top;
+        movedDistance = 0;
+        dragging = true;
+        pipBox.classList.add('is-dragging');
+      }
+
+      function moveDrag(clientX, clientY) {
+        if (!dragging) return;
+        const dx = clientX - startClientX;
+        const dy = clientY - startClientY;
+        movedDistance = Math.hypot(dx, dy);
+
+        const scaleFactor = (prefs.scale || 100) / 100;
+        const renderedWidth = pipBox.offsetWidth * scaleFactor;
+        const renderedHeight = pipBox.offsetHeight * scaleFactor;
+
+        const maxLeft = Math.max(0, screenBox.clientWidth - renderedWidth);
+        const maxTop = Math.max(0, screenBox.clientHeight - renderedHeight);
+
+        prefs.position = 'custom';
+        prefs.customX = Math.round(Math.min(Math.max(0, startLeft + dx), maxLeft));
+        prefs.customY = Math.round(Math.min(Math.max(0, startTop + dy), maxTop));
+        applyPipStyles(false);
+      }
+
+      function endDrag() {
+        if (!dragging) return;
+        dragging = false;
+        pipBox.classList.remove('is-dragging');
+        if (movedDistance > 3) suppressNextScreenClick = true;
+      }
+
+      pipBox.addEventListener('mousedown', (e) => {
+        if (e.button !== 0) return;
+        e.preventDefault();
+        e.stopPropagation();
+        beginDrag(e.clientX, e.clientY);
+      });
+
+      document.addEventListener('mousemove', (e) => {
+        if (!dragging) return;
+        e.preventDefault();
+        moveDrag(e.clientX, e.clientY);
+      });
+
+      document.addEventListener('mouseup', endDrag);
+
+      pipBox.addEventListener('touchstart', (e) => {
+        if (!e.touches || !e.touches[0]) return;
+        e.stopPropagation();
+        beginDrag(e.touches[0].clientX, e.touches[0].clientY);
+      }, { passive: true });
+
+      document.addEventListener('touchmove', (e) => {
+        if (!dragging || !e.touches || !e.touches[0]) return;
+        moveDrag(e.touches[0].clientX, e.touches[0].clientY);
+      }, { passive: true });
+
+      document.addEventListener('touchend', endDrag);
+      pipBox.addEventListener('click', (e) => e.stopPropagation());
+    }
+
+    pipToggle?.addEventListener('click', () => {
+      prefs.enabled = !prefs.enabled;
+      applyPipStyles(false);
+    });
+    charBtns.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        prefs.character = btn.getAttribute('data-char') || 'moa';
+        applyPipStyles(true);
+      });
+    });
+    scaleRange?.addEventListener('input', (e) => { prefs.scale = Number(e.target.value); applyPipStyles(false); });
+    opacityRange?.addEventListener('input', (e) => { prefs.opacity = Number(e.target.value); applyPipStyles(false); });
+    bgOpacityRange?.addEventListener('input', (e) => { prefs.bgOpacity = Number(e.target.value); applyPipStyles(false); });
+    speedRange?.addEventListener('input', (e) => { prefs.speed = Number(e.target.value); applyPipStyles(false); });
+    saveBtn?.addEventListener('click', () => {
+      savePrefs(prefs);
+      if (saveStatus) saveStatus.textContent = '✓ 캐릭터 및 수어 PIP 위치·설정값이 저장되었습니다.';
+    });
+
+    applyPipStyles(true);
+
+    function formatSec(sec) {
+      const s = Math.max(0, Math.floor(sec || 0));
+      return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
+    }
+
+    const defaultTimeline = [
+      { time: 0, dialogue: '“자막을 넘어, 표정과 손끝의 감정까지 하나의 화면으로 모아냅니다.”', gloss: '[수어] 자막 · 넘다 · 표정 · 손짓 · 감정 · 하나로 · 모으다' },
+      { time: 2, dialogue: '“원하는 위치로 수어 창을 끌어다 놓고 배경 투명도를 자유롭게 조절하세요.”', gloss: '[수어] 원하다 · 위치 · 수어창 · 이동 · 투명도 · 자유 · 조절' }
+    ];
+
+    function updateCueByTime(cur, dur) {
+      if (seekBar) seekBar.value = String((cur / dur) * 100);
+      if (timeText) timeText.textContent = `${formatSec(cur)} / ${formatSec(dur)}`;
+
+      const timeline = item.timeline || defaultTimeline;
+      let activeCue = timeline[0];
+      let cueIndex = 0;
+      for (let i = 0; i < timeline.length; i++) {
+        if (cur >= timeline[i].time) {
+          activeCue = timeline[i];
+          cueIndex = i;
+        }
+      }
+
+      const moods = ['smile', 'focus', 'emphasis', 'smile'];
+      const nextMood = moods[cueIndex % moods.length];
+      if (nextMood !== currentMood) {
+        currentMood = nextMood;
+        applyAvatarCharacterTheme(pipBox, prefs.character, currentMood);
+      }
+
+      if (activeCue) {
+        if (dialogueEl) dialogueEl.textContent = activeCue.dialogue;
+        if (glossEl) glossEl.textContent = activeCue.gloss;
+      }
+    }
+
+    if (videoEl) {
+      if (screenBox && item.poster) {
+        screenBox.style.backgroundImage = `linear-gradient(rgba(7,9,15,0.35), rgba(7,9,15,0.55)), url('${item.poster}')`;
+        screenBox.style.backgroundSize = 'cover';
+        screenBox.style.backgroundPosition = 'center';
+      }
+
+      const fallbackUrls = [
+        item.videoUrl,
+        'https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4',
+        'https://www.w3schools.com/html/mov_bbb.mp4'
+      ].filter(Boolean);
+
+      let urlIdx = 0;
+      let usingSimTimer = false;
+      let simPlaying = true;
+      let simTime = 0;
+      const simDuration = 5;
+
+      function startSimFallback() {
+        if (usingSimTimer) return;
+        usingSimTimer = true;
+        videoEl.style.display = 'none';
+        if (playPauseBtn) playPauseBtn.textContent = '❚❚ 일시정지';
+        setInterval(() => {
+          if (!simPlaying) return;
+          simTime += 0.25 * (Number(prefs.speed) || 1.0);
+          if (simTime >= simDuration) simTime = 0;
+          updateCueByTime(simTime, simDuration);
+        }, 250);
+      }
+
+      function tryLoadVideo(idx) {
+        if (idx >= fallbackUrls.length) {
+          startSimFallback();
+          return;
+        }
+        videoEl.src = fallbackUrls[idx];
+        videoEl.load();
+        const playPromise = videoEl.play();
+        if (playPromise && typeof playPromise.then === 'function') {
+          playPromise.then(() => {
+            if (playPauseBtn) playPauseBtn.textContent = '❚❚ 일시정지';
+          }).catch(() => {
+            if (playPauseBtn) playPauseBtn.textContent = '▶ 재생';
+          });
+        }
+      }
+
+      videoEl.addEventListener('error', () => {
+        urlIdx += 1;
+        tryLoadVideo(urlIdx);
+      });
+
+      tryLoadVideo(0);
+
+      const togglePlay = (e) => {
+        if (suppressNextScreenClick) {
+          suppressNextScreenClick = false;
+          return;
+        }
+        if (e && pipBox && pipBox.contains(e.target)) return;
+
+        if (usingSimTimer) {
+          simPlaying = !simPlaying;
+          if (playPauseBtn) playPauseBtn.textContent = simPlaying ? '❚❚ 일시정지' : '▶ 재생';
+          return;
+        }
+        if (videoEl.paused) {
+          videoEl.play().then(() => {
+            if (playPauseBtn) playPauseBtn.textContent = '❚❚ 일시정지';
+          }).catch(startSimFallback);
+        } else {
+          videoEl.pause();
+          if (playPauseBtn) playPauseBtn.textContent = '▶ 재생';
+        }
+      };
+
+      screenBox?.addEventListener('click', togglePlay);
+      playPauseBtn?.addEventListener('click', togglePlay);
+
+      videoEl.addEventListener('timeupdate', () => {
+        if (usingSimTimer) return;
+        const cur = videoEl.currentTime || 0;
+        const dur = (videoEl.duration && isFinite(videoEl.duration)) ? videoEl.duration : 5;
+        updateCueByTime(cur, dur);
+      });
+
+      seekBar?.addEventListener('input', (e) => {
+        const pct = Number(e.target.value) / 100;
+        if (usingSimTimer) {
+          simTime = pct * simDuration;
+          updateCueByTime(simTime, simDuration);
+          return;
+        }
+        const dur = (videoEl.duration && isFinite(videoEl.duration)) ? videoEl.duration : 5;
+        videoEl.currentTime = pct * dur;
+      });
+    }
+  }
+
+  /* 2-B. YouTube 와이드 PIP 플레이어 (youtube.html — 전체화면에서도 PIP 유지) */
+  function initYoutubePlayer() {
     const stage = document.getElementById('ottStage');
     const pipBox = document.getElementById('pipWidget');
     if (!stage || !pipBox) return;
@@ -367,7 +698,6 @@
     let currentMood = 'smile';
     let ytPlayer = null;
     let cueTimer = null;
-    let externalPipWindow = null;
 
     const KSL_TIMELINE_CUES = [
       {
@@ -457,7 +787,6 @@
       updatePopoverSide();
     }
 
-    // 1) YouTube IFrame API 로드
     if (document.getElementById('ytPlayer')) {
       const tag = document.createElement('script');
       tag.src = 'https://www.youtube.com/iframe_api';
@@ -469,7 +798,8 @@
           playerVars: {
             rel: 0,
             modestbranding: 1,
-            playsinline: 1
+            playsinline: 1,
+            fs: 0
           },
           events: {
             onStateChange: (event) => {
@@ -486,6 +816,36 @@
         });
       };
     }
+
+    const btnFullscreen = document.getElementById('btnStageFullscreen');
+    function syncFullscreenButton() {
+      if (!btnFullscreen) return;
+      const isFs = Boolean(document.fullscreenElement || document.webkitFullscreenElement);
+      btnFullscreen.textContent = isFs ? '✕ 전체화면 종료' : '⛶ 전체화면';
+    }
+
+    btnFullscreen?.addEventListener('click', async () => {
+      try {
+        if (!document.fullscreenElement && !document.webkitFullscreenElement) {
+          if (stage.requestFullscreen) {
+            await stage.requestFullscreen();
+          } else if (stage.webkitRequestFullscreen) {
+            stage.webkitRequestFullscreen();
+          }
+        } else {
+          if (document.exitFullscreen) {
+            await document.exitFullscreen();
+          } else if (document.webkitExitFullscreen) {
+            document.webkitExitFullscreen();
+          }
+        }
+      } catch (err) {
+        console.warn('전체화면 전환 오류:', err);
+      }
+    });
+
+    document.addEventListener('fullscreenchange', syncFullscreenButton);
+    document.addEventListener('webkitfullscreenchange', syncFullscreenButton);
 
     function startCueSync() {
       stopCueSync();
@@ -524,7 +884,6 @@
       }
     }
 
-    // 2) 자유 드래그 이동 (Pointer Events)
     let dragging = false;
     let startX = 0;
     let startY = 0;
@@ -551,12 +910,9 @@
       const maxLeft = Math.max(0, stageRect.width - pipBox.offsetWidth);
       const maxTop = Math.max(0, stageRect.height - pipBox.offsetHeight);
 
-      const nextLeft = Math.min(Math.max(0, originLeft + (e.clientX - startX)), maxLeft);
-      const nextTop = Math.min(Math.max(0, originTop + (e.clientY - startY)), maxTop);
-
       prefs.position = 'custom';
-      prefs.customX = Math.round(nextLeft);
-      prefs.customY = Math.round(nextTop);
+      prefs.customX = Math.round(Math.min(Math.max(0, originLeft + (e.clientX - startX)), maxLeft));
+      prefs.customY = Math.round(Math.min(Math.max(0, originTop + (e.clientY - startY)), maxTop));
       applyPipStyles(false);
     });
 
@@ -567,7 +923,6 @@
       savePrefs(prefs);
     });
 
-    // 3) 호버 햄버거 메뉴 & 미니 팝오버 컨트롤
     const popover = document.getElementById('pipPopover');
     const btnMenu = document.getElementById('btnPipMenu');
     const btnClosePopover = document.getElementById('btnClosePopover');
@@ -639,87 +994,6 @@
       setTimeout(() => {
         btn.textContent = '현재 설정 저장';
       }, 1400);
-    });
-
-    // 4) 실제 유튜브/넷플릭스 탭 위에 띄울 수 있는 독립 Document Picture-in-Picture 창 분리
-    document.getElementById('btnDetachPip')?.addEventListener('click', async () => {
-      if (!('documentPictureInPicture' in window)) {
-        alert('현재 브라우저는 독립 PIP 분리를 지원하지 않습니다. 최신 Chrome 또는 Edge 브라우저에서 실행해 주세요.');
-        return;
-      }
-
-      if (externalPipWindow && !externalPipWindow.closed) {
-        externalPipWindow.focus();
-        return;
-      }
-
-      try {
-        externalPipWindow = await window.documentPictureInPicture.requestWindow({
-          width: 240,
-          height: 260
-        });
-
-        const avatarHtml = buildSmoothAvatarSVG(prefs.character, currentMood);
-        const speedSec = (1 / (prefs.speed || 1.0)).toFixed(2);
-
-        externalPipWindow.document.body.innerHTML = `
-          <style>
-            body {
-              margin: 0;
-              background: #10131e;
-              color: #fff;
-              font-family: -apple-system, BlinkMacSystemFont, sans-serif;
-              display: flex;
-              flex-direction: column;
-              align-items: center;
-              justify-content: space-between;
-              height: 100vh;
-              overflow: hidden;
-              border: 1.5px solid #6c63ff;
-              box-sizing: border-box;
-            }
-            .top {
-              width: 100%;
-              padding: 6px 10px;
-              font-size: 11px;
-              background: rgba(108, 99, 255, 0.22);
-              display: flex;
-              justify-content: space-between;
-              box-sizing: border-box;
-            }
-            svg { width: 195px; height: 170px; }
-            .av-limb-left {
-              transform-origin: 71px 135px;
-              animation: l ${speedSec}s ease-in-out infinite alternate;
-            }
-            .av-limb-right {
-              transform-origin: 129px 135px;
-              animation: r ${speedSec}s ease-in-out infinite alternate;
-            }
-            @keyframes l {
-              0% { transform: translate(0, 0) rotate(0deg); }
-              100% { transform: translate(6px, -12px) rotate(8deg); }
-            }
-            @keyframes r {
-              0% { transform: translate(0, 0) rotate(0deg); }
-              100% { transform: translate(-6px, -12px) rotate(-8deg); }
-            }
-            .cap {
-              width: 100%;
-              padding: 6px 8px;
-              font-size: 11px;
-              text-align: center;
-              background: rgba(0, 0, 0, 0.55);
-              color: #d6d9ff;
-            }
-          </style>
-          <div class="top"><span>∞ MoA KSL PIP</span><span>실시간 통역</span></div>
-          ${avatarHtml}
-          <div class="cap">외부 OTT 탭 실시간 수어 오버레이</div>
-        `;
-      } catch (err) {
-        console.error('PIP 분리 실패:', err);
-      }
     });
 
     applyPipStyles(true);
@@ -911,7 +1185,8 @@
   document.addEventListener('DOMContentLoaded', function () {
     applyMembershipAdState();
     initHome();
-    initPlayer();
+    initStandardPlayer();
+    initYoutubePlayer();
     initPricing();
     initCommunity();
     initProfile();
