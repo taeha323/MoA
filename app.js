@@ -1,4 +1,4 @@
-/* app.js — MoA 전체 페이지 통합 인터랙션 (PIP 좌측하단 확장 & 우측 부착형 고정 설정창) */
+/* app.js — MoA 전체 페이지 통합 인터랙션 (문구 정리 & PIP 플레이어 아바타 복구) */
 (function () {
   const PREFS_KEY = 'moa_pip_prefs_v5';
   const SUB_KEY = 'moa_pass_subscribed';
@@ -95,7 +95,7 @@
     }
   }
 
-  /* 투명 PNG 아바타 모션 + 좌측하단 확장 + 우측 부착형 설정창 CSS */
+  /* 투명 PNG 아바타 모션 + PIP 플레이어 아바타 표시 보장 + 우측 부착형 설정창 CSS */
   function injectAvatarMotionStyles() {
     if (document.getElementById('moaAvatarMotionStyles')) return;
     const style = document.createElement('style');
@@ -109,7 +109,32 @@
         transition: background-color 0.12s ease, border-color 0.12s ease, box-shadow 0.12s ease;
       }
 
-      /* 우측 상단을 기준점으로 고정 -> 크기를 키우면 좌측 하단으로만 확장 */
+      /* player.html 기본 PIP 플레이어(#liveDemoPip) 가시성 및 크기·레이어 강제 보장 */
+      #liveDemoPip {
+        position: absolute !important;
+        width: 210px !important;
+        height: 162px !important;
+        min-width: 180px !important;
+        min-height: 140px !important;
+        border-radius: 14px !important;
+        border: 1px solid rgba(255, 255, 255, 0.22) !important;
+        box-shadow: 0 12px 30px rgba(0, 0, 0, 0.5) !important;
+        z-index: 25 !important;
+        overflow: hidden !important;
+        cursor: grab !important;
+        transform-origin: bottom right !important;
+        display: block !important;
+        visibility: visible !important;
+        opacity: 1 !important;
+      }
+      #liveDemoPip:active {
+        cursor: grabbing !important;
+      }
+      #liveDemoPip.is-hidden {
+        display: none !important;
+      }
+
+      /* youtube.html 우측 상단을 기준점으로 고정 -> 크기를 키우면 좌측 하단으로만 확장 */
       #pipWidget.pip-widget {
         overflow: visible !important;
         z-index: 30 !important;
@@ -117,7 +142,7 @@
         transform: scale(var(--pip-scale, 1)) !important;
       }
 
-      #liveDemoPip.pip-widget.bg-transparent,
+      #liveDemoPip.bg-transparent,
       #pipWidget.pip-widget.bg-transparent {
         border-color: rgba(255, 255, 255, 0.08) !important;
         box-shadow: none !important;
@@ -190,6 +215,7 @@
         border-radius: inherit;
         overflow: hidden;
       }
+      #liveDemoPip .avatar-figure,
       #pipWidget .pip-avatar-viewport {
         position: absolute !important;
         inset: 0 !important;
@@ -244,6 +270,18 @@
       }
     `;
     document.head.appendChild(style);
+  }
+
+  /* 배지 텍스트에서 '실시간 ' 문구 자동 정리 */
+  function stripRealtimeText(rootEl) {
+    if (!rootEl) return;
+    const walker = document.createTreeWalker(rootEl, NodeFilter.SHOW_TEXT, null);
+    let node;
+    while ((node = walker.nextNode())) {
+      if (node.nodeValue && node.nodeValue.includes('실시간')) {
+        node.nodeValue = node.nodeValue.replace(/실시간\s*/g, '');
+      }
+    }
   }
 
   /* YouTube 실제 영상 제목 & 유튜버(채널) 이름을 자동 동기화 */
@@ -312,8 +350,12 @@
     pipEl.classList.remove('char-moa', 'char-seoyeon', 'char-dohyun', 'char-nova');
     pipEl.classList.add(`char-${key}`);
 
-    const fig = pipEl.querySelector('.avatar-figure') || pipEl.querySelector('.pip-avatar-viewport');
-    if (!fig) return;
+    let fig = pipEl.querySelector('.avatar-figure') || pipEl.querySelector('.pip-avatar-viewport');
+    if (!fig) {
+      fig = document.createElement('div');
+      fig.className = 'avatar-figure';
+      pipEl.appendChild(fig);
+    }
 
     const existingStage = fig.querySelector('.moa-photo-avatar-stage');
     if (existingStage && existingStage.dataset.char === key) {
@@ -515,14 +557,27 @@
     const root = document.getElementById('playerPageRoot');
     if (!root) return;
 
+    /* '실시간' 텍스트 정리 & 우측 설정 패널 제목을 '아바타 설정'으로 간소화 */
+    stripRealtimeText(root);
+    const panelHeadings = root.querySelectorAll('h2, h3');
+    panelHeadings.forEach((el) => {
+      if (el.textContent && el.textContent.includes('수어 아바타 개인화 컨트롤')) {
+        el.textContent = '아바타 설정';
+        const nextDesc = el.nextElementSibling;
+        if (nextDesc && nextDesc.tagName === 'P') {
+          nextDesc.style.display = 'none';
+        }
+      }
+    });
+
     const params = new URLSearchParams(window.location.search);
     const id = Number(params.get('id')) || 1;
     const contents = (window.MOA_DATA && window.MOA_DATA.contents) || [];
     const item = contents.find((c) => c.id === id) || contents[0] || {
       title: '모아 (MoA) — 배리어프리 시네마 시연작',
       platform: '모아',
-      genre: 'MOA 오리지널 · 실시간 수어 시연',
-      summary: '공식 OTT 스트리밍 위에 실시간 AI 수어 아바타를 PIP로 동기화하는 MoA 핵심 시연 영상입니다.',
+      genre: 'MOA 오리지널 · 수어 시연',
+      summary: '공식 OTT 스트리밍 위에 AI 수어 아바타를 PIP로 동기화하는 MoA 핵심 시연 영상입니다.',
       poster: 'https://images.unsplash.com/photo-1536440136628-849c177e76a1?auto=format&fit=crop&w=1200&q=80'
     };
 
@@ -538,8 +593,8 @@
     const glossEl = document.getElementById('playerGloss');
 
     if (titleEl) titleEl.textContent = item.title;
-    if (metaEl) metaEl.textContent = `${item.platform} · ${item.genre}`;
-    if (summaryEl) summaryEl.textContent = item.summary;
+    if (metaEl) metaEl.textContent = `${item.platform} · ${item.genre.replace(/실시간\s*/g, '')}`;
+    if (summaryEl) summaryEl.textContent = (item.summary || '').replace(/실시간\s*/g, '');
 
     const prefs = getPrefs();
     prefs.enabled = true;
@@ -547,7 +602,19 @@
     let currentMood = 'smile';
     let suppressNextScreenClick = false;
 
-    const pipBox = document.getElementById('liveDemoPip');
+    let pipBox = document.getElementById('liveDemoPip');
+    if (!pipBox && screenBox) {
+      pipBox = document.createElement('div');
+      pipBox.id = 'liveDemoPip';
+      pipBox.className = 'pip-widget';
+      screenBox.appendChild(pipBox);
+    }
+
+    /* screenBox가 position: relative인지 보장하여 아바타 PIP가 정확히 내부에 표시되도록 설정 */
+    if (screenBox && getComputedStyle(screenBox).position === 'static') {
+      screenBox.style.position = 'relative';
+    }
+
     const pipToggle = document.getElementById('demoPipToggle');
     const charBtns = document.querySelectorAll('.char-btn[data-char]');
     const charActiveText = document.getElementById('demoCharActiveLabel');
@@ -566,16 +633,27 @@
       if (!pipBox) return;
       pipBox.classList.toggle('is-hidden', !prefs.enabled);
 
-      if (prefs.position === 'custom' && typeof prefs.customX === 'number' && typeof prefs.customY === 'number') {
+      const screenW = screenBox ? screenBox.clientWidth : 760;
+      const screenH = screenBox ? screenBox.clientHeight : 430;
+      const isValidCustom =
+        prefs.position === 'custom' &&
+        typeof prefs.customX === 'number' &&
+        typeof prefs.customY === 'number' &&
+        prefs.customX >= 0 &&
+        prefs.customY >= 0 &&
+        prefs.customX <= Math.max(0, screenW - 120) &&
+        prefs.customY <= Math.max(0, screenH - 100);
+
+      if (isValidCustom) {
         pipBox.style.left = `${prefs.customX}px`;
         pipBox.style.top = `${prefs.customY}px`;
         pipBox.style.right = 'auto';
         pipBox.style.bottom = 'auto';
       } else {
-        pipBox.style.left = '';
-        pipBox.style.top = '';
-        pipBox.style.right = '16px';
-        pipBox.style.bottom = '16px';
+        pipBox.style.left = 'auto';
+        pipBox.style.top = 'auto';
+        pipBox.style.right = '18px';
+        pipBox.style.bottom = '64px';
       }
 
       const bgAlpha = (prefs.bgOpacity ?? 75) / 100;
@@ -850,6 +928,18 @@
     const popover = document.getElementById('pipPopover');
     if (!stage || !pipBox) return;
 
+    /* 좌측 상단 배지에서 '실시간' 제거 */
+    stripRealtimeText(stage);
+
+    /* 좌측 하단 자막 박스("영화 속 핵심 장면...") 완전 제거 */
+    const captionMainEl = document.getElementById('kslCaptionMain');
+    if (captionMainEl) {
+      const captionBox = captionMainEl.closest('.ksl-caption-box, .caption-overlay, .ksl-subtitle-box') || captionMainEl.parentElement;
+      if (captionBox && captionBox !== stage) {
+        captionBox.style.display = 'none';
+      }
+    }
+
     /* 설정창을 PIP 박스 내부 자식으로 유지해 드래그 시 함께 이동하도록 보장 */
     if (popover && popover.parentElement !== pipBox) {
       pipBox.appendChild(popover);
@@ -871,25 +961,6 @@
     let ytPlayer = null;
     let cueTimer = null;
 
-    const KSL_TIMELINE_CUES = [
-      {
-        sec: 0,
-        main: '“영화 속 핵심 장면과 인물의 감정선을 실시간 수어로 함께 전달합니다.”',
-        gloss: '[수어] 영화 · 핵심 · 장면 · 인물 · 감정 · 실시간 · 수어 · 전달'
-      },
-      {
-        sec: 15,
-        main: '“자막만으로는 놓치기 쉬운 대사의 뉘앙스를 표정과 손짓으로 살려냅니다.”',
-        gloss: '[수어] 자막 · 놓치다 · 대사 · 느낌 · 표정 · 손짓 · 살리다'
-      },
-      {
-        sec: 35,
-        main: '“원하는 위치로 수어 창을 옮기고 투명도를 조절해 몰입감을 유지하세요.”',
-        gloss: '[수어] 원하다 · 위치 · 수어창 · 이동 · 투명도 · 조절 · 몰입'
-      }
-    ];
-
-    /* 오른쪽 부착 설정창 공간 확인 (잠금 상태에서 우측 여백이 없을 때만 좌측 반전) */
     function updatePopoverSide() {
       const stageRect = stage.getBoundingClientRect();
       const pipRect = pipBox.getBoundingClientRect();
@@ -1034,27 +1105,12 @@
       cueTimer = setInterval(() => {
         if (!ytPlayer || typeof ytPlayer.getCurrentTime !== 'function') return;
         const now = ytPlayer.getCurrentTime();
-        let activeCue = KSL_TIMELINE_CUES[0];
-        let cueIdx = 0;
-        KSL_TIMELINE_CUES.forEach((cue, i) => {
-          if (now >= cue.sec) {
-            activeCue = cue;
-            cueIdx = i;
-          }
-        });
-
+        const cueIdx = Math.floor(now / 15);
         const moods = ['smile', 'focus', 'emphasis'];
         const nextMood = moods[cueIdx % moods.length];
         if (nextMood !== currentMood) {
           currentMood = nextMood;
           applyAvatarCharacterTheme(pipBox, prefs.character, currentMood);
-        }
-
-        const mainEl = document.getElementById('kslCaptionMain');
-        const glossEl = document.getElementById('kslCaptionGloss');
-        if (mainEl && mainEl.textContent !== activeCue.main) {
-          mainEl.textContent = activeCue.main;
-          if (glossEl) glossEl.textContent = activeCue.gloss;
         }
       }, 600);
     }
@@ -1079,7 +1135,6 @@
       dragging = true;
       pipBox.setPointerCapture(e.pointerId);
 
-      /* transform-origin: top right 기준 실제 CSS left/top 계산 */
       const stageRect = stage.getBoundingClientRect();
       const pipRect = pipBox.getBoundingClientRect();
       originCssLeft = (pipRect.right - stageRect.left) - pipBox.offsetWidth;
@@ -1124,7 +1179,6 @@
       pipBox.classList.toggle('menu-open', isOpen);
       popover.setAttribute('aria-hidden', String(!isOpen));
 
-      /* 설정창을 열 때 오른쪽 공간이 부족하면 PIP를 왼쪽으로 자동 이동시켜 우측 부착 공간 확보 */
       if (isOpen && !prefs.locked) {
         const stageRect = stage.getBoundingClientRect();
         const pipRect = pipBox.getBoundingClientRect();
@@ -1595,7 +1649,7 @@
     {
       eyebrow: '2026 배리어프리 영화제 온라인 기획전',
       title: '수어와 자막으로 함께 보는 모두의 상영관',
-      desc: '지금 MoA 회원이라면 엄선된 배리어프리 단편·장편 영화 12편을 실시간 AI 수어 통역으로 감상할 수 있습니다.',
+      desc: '지금 MoA 회원이라면 엄선된 배리어프리 단편·장편 영화 12편을 AI 수어 통역으로 감상할 수 있습니다.',
       image: 'https://images.unsplash.com/photo-1485846234645-a62644f84728?auto=format&fit=crop&w=900&q=80',
       ctaText: '기획전 자세히 보기',
       ctaHref: 'about.html'
