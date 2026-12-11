@@ -6,6 +6,223 @@
   <title>MoA — 모두를 위한 실시간 AI 수어 OTT 플랫폼</title>
   <link rel="stylesheet" href="style.css" />
   <link rel="stylesheet" href="styles.css" />
+  <style>
+    /* 히어로 배너 레이아웃 복구 */
+    .ott-hero {
+      position: relative;
+      min-height: 400px;
+      display: flex;
+      align-items: center;
+      overflow: hidden;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    }
+    .ott-hero .hero-bg {
+      position: absolute;
+      inset: 0;
+      background-size: cover;
+      background-position: center;
+      filter: brightness(0.45);
+      transition: background-image 0.5s ease;
+      z-index: 0;
+    }
+    .ott-hero .hero-overlay {
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(90deg, rgba(7, 9, 15, 0.94) 0%, rgba(7, 9, 15, 0.72) 55%, rgba(7, 9, 15, 0.45) 100%);
+      z-index: 1;
+    }
+    .ott-hero .hero-inner {
+      position: relative;
+      z-index: 2;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 32px;
+      padding-top: 48px;
+      padding-bottom: 48px;
+      width: 100%;
+    }
+    .ott-hero .hero-copy {
+      max-width: 580px;
+    }
+    .ott-hero .hero-badges {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 12px;
+      font-size: 13px;
+      color: #cbd5e1;
+    }
+    .ott-hero h1 {
+      margin: 0 0 12px;
+      font-size: 34px;
+      line-height: 1.25;
+    }
+    .ott-hero p {
+      margin: 0 0 22px;
+      color: #cbd5e1;
+      font-size: 15px;
+      line-height: 1.6;
+    }
+    .ott-hero .hero-actions {
+      display: flex;
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+    .ott-hero .hero-dots {
+      display: flex;
+      gap: 8px;
+    }
+    .ott-hero .hero-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 999px;
+      border: none;
+      background: rgba(255, 255, 255, 0.28);
+      cursor: pointer;
+      padding: 0;
+    }
+    .ott-hero .hero-dot.active {
+      width: 22px;
+      background: #818cf8;
+    }
+
+    /* 좌우 사이드 광고 + 중앙 3열 콘텐츠 그리드 레이아웃 */
+    .catalog-with-ads {
+      max-width: 1560px;
+      margin: 0 auto;
+      padding: 36px 24px 64px;
+      display: grid;
+      grid-template-columns: 210px minmax(0, 1fr) 210px;
+      gap: 24px;
+      align-items: start;
+    }
+    .side-ad-rail {
+      position: sticky;
+      top: 88px;
+      border-radius: 16px;
+      overflow: hidden;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      background: #0f1320;
+      min-height: 440px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 18px;
+      background-size: cover;
+      background-position: center;
+    }
+    .side-ad-tag {
+      align-self: flex-start;
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      padding: 4px 8px;
+      border-radius: 6px;
+      background: rgba(7, 9, 15, 0.78);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      color: #cbd5e1;
+    }
+    .side-ad-body {
+      margin-top: auto;
+    }
+    .side-ad-eyebrow {
+      font-size: 11px;
+      font-weight: 700;
+      color: #a78bfa;
+      letter-spacing: 0.05em;
+      margin-bottom: 6px;
+    }
+    .side-ad-title {
+      font-size: 18px;
+      font-weight: 700;
+      line-height: 1.35;
+      color: #ffffff;
+      margin: 0 0 8px;
+    }
+    .side-ad-desc {
+      font-size: 12.5px;
+      line-height: 1.5;
+      color: #cbd5e1;
+      margin: 0 0 14px;
+    }
+
+    /* 중앙 3열 작품 카드 그리드 */
+    .catalog-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 20px;
+    }
+    .poster-card {
+      background: var(--bg-surface, #111625);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 16px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+    .poster-media {
+      position: relative;
+      height: 185px;
+      background-size: cover;
+      background-position: center;
+      padding: 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+    }
+    .poster-info {
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      flex: 1;
+    }
+    .poster-meta {
+      font-size: 12px;
+      color: #94a3b8;
+      margin-bottom: 6px;
+    }
+    .poster-info h3 {
+      margin: 0 0 8px;
+      font-size: 17px;
+      line-height: 1.35;
+    }
+    .poster-info p {
+      margin: 0 0 16px;
+      font-size: 13px;
+      color: #94a3b8;
+      line-height: 1.5;
+      flex: 1;
+      display: -webkit-box;
+      -webkit-line-clamp: 3;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+
+    @media (max-width: 1280px) {
+      .catalog-with-ads {
+        grid-template-columns: 1fr;
+        max-width: 1200px;
+      }
+      .side-ad-rail {
+        display: none;
+      }
+    }
+    @media (max-width: 900px) {
+      .catalog-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+      .ott-hero .hero-inner {
+        flex-direction: column;
+        align-items: flex-start;
+      }
+    }
+    @media (max-width: 600px) {
+      .catalog-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
 </head>
 <body>
   <header class="site-header">
@@ -68,40 +285,65 @@
       </div>
     </section>
 
-    <!-- 콘텐츠 탐색 + 좌우 광고 레일 -->
-    <section class="container section" style="position:relative;">
-      <div style="display:flex; justify-content:space-between; align-items:center; gap:16px; flex-wrap:wrap; margin-bottom:24px;">
-        <div class="filter-bar" style="display:flex; gap:8px; flex-wrap:wrap;">
-          <button type="button" class="filter-chip active" data-platform="ALL">전체</button>
-          <button type="button" class="filter-chip" data-platform="Netflix">Netflix</button>
-          <button type="button" class="filter-chip" data-platform="TVING">TVING</button>
-          <button type="button" class="filter-chip" data-platform="Wavve">Wavve</button>
-          <button type="button" class="filter-chip" data-platform="Disney+">Disney+</button>
-          <button type="button" class="filter-chip" data-platform="YouTube">YouTube</button>
-          <button type="button" class="filter-chip" data-platform="모아">모아</button>
+    <!-- 좌측 광고 + 중앙 콘텐츠 탐색 + 우측 광고 -->
+    <section class="catalog-with-ads">
+      <!-- 좌측 파트너 광고 레일 -->
+      <aside class="side-ad-rail" style="background-image: linear-gradient(180deg, rgba(7,9,15,0.45) 0%, rgba(7,9,15,0.94) 68%), url('https://images.unsplash.com/photo-1516280440614-37939bbacd81?auto=format&fit=crop&w=600&q=80');">
+        <span class="side-ad-tag">AD · PARTNER</span>
+        <div class="side-ad-body">
+          <div class="side-ad-eyebrow" style="color:#34d399;">KSL EDUCATION</div>
+          <h3 class="side-ad-title">한국수어 기초부터<br/>영상 통역까지</h3>
+          <p class="side-ad-desc">모아 회원 전용 온라인 수어 학습 클래스 1개월 무료 체험</p>
+          <a href="community.html" class="btn btn-secondary btn-sm" style="width:100%; border-color:rgba(52,211,153,0.45);">학습 모임 보기</a>
         </div>
+      </aside>
 
-        <input
-          type="search"
-          id="catalogSearchInput"
-          placeholder="작품명 또는 장르 검색..."
-          style="padding:10px 16px; border-radius:999px; border:1px solid var(--border-subtle); background:var(--bg-surface); color:var(--text-primary); min-width:240px;"
-        />
-      </div>
-
-      <div class="catalog-grid" id="catalogPageGrid"></div>
-
-      <!-- 하단 스폰서 / 멤버십 배너 -->
-      <div class="sponsor-banner" style="margin-top:36px; padding:22px 26px; border-radius:16px; background:var(--bg-surface); border:1px solid var(--border-subtle); display:flex; justify-content:space-between; align-items:center; gap:16px; flex-wrap:wrap;">
-        <div style="display:flex; align-items:center; gap:14px;">
-          <span style="font-size:11px; font-weight:700; padding:4px 8px; border-radius:6px; background:rgba(255,255,255,0.08); color:var(--text-muted);">AD</span>
-          <div>
-            <strong style="display:block; font-size:15px; margin-bottom:3px;">광고 없이 몰입하는 MoA Pass — 월 3,990원</strong>
-            <span style="font-size:13px; color:var(--text-secondary);">전 회차 무제한 수어 PIP 오버레이와 아바타 크기·위치 저장 기능을 광고 없이 바로 이용하세요.</span>
+      <!-- 중앙 콘텐츠 탐색 영역 -->
+      <div>
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:16px; flex-wrap:wrap; margin-bottom:24px;">
+          <div class="filter-bar" style="display:flex; gap:8px; flex-wrap:wrap;">
+            <button type="button" class="filter-chip active" data-platform="ALL">전체</button>
+            <button type="button" class="filter-chip" data-platform="Netflix">Netflix</button>
+            <button type="button" class="filter-chip" data-platform="TVING">TVING</button>
+            <button type="button" class="filter-chip" data-platform="Wavve">Wavve</button>
+            <button type="button" class="filter-chip" data-platform="Disney+">Disney+</button>
+            <button type="button" class="filter-chip" data-platform="YouTube">YouTube</button>
+            <button type="button" class="filter-chip" data-platform="모아">모아</button>
           </div>
+
+          <input
+            type="search"
+            id="catalogSearchInput"
+            placeholder="작품명 또는 장르 검색..."
+            style="padding:10px 16px; border-radius:999px; border:1px solid rgba(255,255,255,0.12); background:var(--bg-surface, #111625); color:var(--text-primary, #f8fafc); min-width:230px;"
+          />
         </div>
-        <a href="pricing.html" class="btn btn-secondary btn-sm">멤버십 자세히 보기</a>
+
+        <div class="catalog-grid" id="catalogPageGrid"></div>
+
+        <!-- 하단 멤버십 배너 -->
+        <div class="sponsor-banner" style="margin-top:32px; padding:22px 26px; border-radius:16px; background:var(--bg-surface, #111625); border:1px solid rgba(255,255,255,0.08); display:flex; justify-content:space-between; align-items:center; gap:16px; flex-wrap:wrap;">
+          <div style="display:flex; align-items:center; gap:14px;">
+            <span style="font-size:11px; font-weight:700; padding:4px 8px; border-radius:6px; background:rgba(255,255,255,0.08); color:#94a3b8;">AD</span>
+            <div>
+              <strong style="display:block; font-size:15px; margin-bottom:3px;">광고 없이 몰입하는 MoA Pass — 월 3,990원</strong>
+              <span style="font-size:13px; color:#94a3b8;">전 회차 무제한 수어 PIP 오버레이와 아바타 크기·위치 저장 기능을 광고 없이 바로 이용하세요.</span>
+            </div>
+          </div>
+          <a href="pricing.html" class="btn btn-secondary btn-sm">멤버십 자세히 보기</a>
+        </div>
       </div>
+
+      <!-- 우측 파트너 광고 레일 -->
+      <aside class="side-ad-rail" style="background-image: linear-gradient(180deg, rgba(7,9,15,0.35) 0%, rgba(7,9,15,0.95) 66%), url('https://images.unsplash.com/photo-1485846234645-a62644f84728?auto=format&fit=crop&w=600&q=80');">
+        <span class="side-ad-tag">AD · PARTNER</span>
+        <div class="side-ad-body">
+          <div class="side-ad-eyebrow">BARRIER-FREE 2026</div>
+          <h3 class="side-ad-title">배리어프리 영화제<br/>온라인 기획전</h3>
+          <p class="side-ad-desc">수어·자막으로 함께 보는 모두의 상영관</p>
+          <a href="about.html" class="btn btn-secondary btn-sm" style="width:100%;">기획전 보기</a>
+        </div>
+      </aside>
     </section>
   </main>
 
