@@ -1413,7 +1413,6 @@
   const SUB_KEY = 'moa_pass_subscribed';
   const POPUP_AD_LIST = [
     {
-      badge: 'AD · BARRIER-FREE PARTNER',
       eyebrow: '2026 배리어프리 영화제 온라인 기획전',
       title: '수어와 자막으로 함께 보는 모두의 상영관',
       desc: '지금 MoA 회원이라면 엄선된 배리어프리 단편·장편 영화 12편을 실시간 AI 수어 통역으로 감상할 수 있습니다.',
@@ -1422,7 +1421,6 @@
       ctaHref: 'about.html'
     },
     {
-      badge: 'AD · KSL EDUCATION',
       eyebrow: '한국수어 온라인 아카데미',
       title: '기초 수어 회화부터 미디어 수어 통역까지',
       desc: '농인 강사진과 함께하는 주 2회 라이브 수어 클래스. 모아 이용자 전용 첫 달 수강료 100% 지원 혜택을 확인하세요.',
@@ -1431,7 +1429,6 @@
       ctaHref: 'community.html'
     },
     {
-      badge: 'AD · SMART ACCESSIBILITY',
       eyebrow: '스마트 생활 진동·알림 디바이스',
       title: '초인종·화재경보·알람을 손목 진동과 빛으로',
       desc: '청각장애인·난청인 가정을 위한 맞춤형 홈 IoT 알림 솔루션, 지금 2주 무료 체험 신청이 가능합니다.',
@@ -1442,6 +1439,7 @@
   ];
 
   let popupTimer = null;
+  let countdownInterval = null;
   let adIndex = 0;
 
   function isUserSubscribed() {
@@ -1483,38 +1481,43 @@
       }
       .moa-popup-ad-hero {
         position: relative;
-        height: 180px;
+        height: 185px;
         background-size: cover;
         background-position: center;
         padding: 14px 16px;
         display: flex;
-        justify-content: space-between;
+        justify-content: flex-end;
         align-items: flex-start;
       }
-      .moa-popup-ad-badge {
-        font-size: 10.5px;
-        font-weight: 700;
-        letter-spacing: 0.05em;
-        padding: 4px 9px;
-        border-radius: 6px;
-        background: rgba(7, 9, 15, 0.82);
-        border: 1px solid rgba(255, 255, 255, 0.16);
-        color: #cbd5e1;
-      }
       .moa-popup-ad-close-x {
-        width: 30px;
-        height: 30px;
+        width: 34px;
+        height: 34px;
         border-radius: 999px;
-        border: 1px solid rgba(255, 255, 255, 0.2);
-        background: rgba(7, 9, 15, 0.78);
+        border: 1px solid rgba(255, 255, 255, 0.25);
+        background: rgba(7, 9, 15, 0.85);
         color: #f8fafc;
-        font-size: 15px;
-        cursor: pointer;
+        font-size: 14px;
+        font-weight: 700;
+        font-variant-numeric: tabular-nums;
         display: grid;
         place-items: center;
+        transition: all 0.15s ease;
+      }
+      .moa-popup-ad-close-x:disabled {
+        cursor: not-allowed;
+        color: #94a3b8;
+        border-color: rgba(255, 255, 255, 0.12);
+      }
+      .moa-popup-ad-close-x:not(:disabled) {
+        cursor: pointer;
+        background: rgba(15, 23, 42, 0.95);
+        color: #ffffff;
+      }
+      .moa-popup-ad-close-x:not(:disabled):hover {
+        background: rgba(99, 102, 241, 0.9);
       }
       .moa-popup-ad-body {
-        padding: 20px 22px 22px;
+        padding: 20px 22px 24px;
       }
       .moa-popup-ad-eyebrow {
         font-size: 12px;
@@ -1534,32 +1537,17 @@
         line-height: 1.55;
         color: #cbd5e1;
       }
-      .moa-popup-ad-actions {
-        display: flex;
-        flex-direction: column;
-        gap: 8px;
-      }
-      .moa-popup-ad-pass-btn {
+      .moa-popup-ad-cta-btn {
         display: block;
         width: 100%;
         text-align: center;
-        padding: 11px 14px;
+        padding: 12px 14px;
         border-radius: 10px;
         background: linear-gradient(135deg, #4f46e5, #7c3aed);
         color: #ffffff;
         font-weight: 700;
         font-size: 13.5px;
         text-decoration: none;
-      }
-      .moa-popup-ad-dismiss-btn {
-        width: 100%;
-        padding: 10px 14px;
-        border-radius: 10px;
-        border: 1px solid rgba(255, 255, 255, 0.14);
-        background: rgba(255, 255, 255, 0.04);
-        color: #cbd5e1;
-        font-size: 13px;
-        cursor: pointer;
       }
       @keyframes moaFadeIn {
         from { opacity: 0; }
@@ -1570,6 +1558,10 @@
   }
 
   function closePopupAd(stopFuture) {
+    if (countdownInterval) {
+      clearInterval(countdownInterval);
+      countdownInterval = null;
+    }
     const existing = document.getElementById('moaPopupAdBackdrop');
     if (existing) existing.remove();
     if (stopFuture && popupTimer) {
@@ -1597,40 +1589,59 @@
     const ad = POPUP_AD_LIST[adIndex % POPUP_AD_LIST.length];
     adIndex += 1;
 
+    let remaining = 5;
+    let canClose = false;
+
     const backdrop = document.createElement('div');
     backdrop.id = 'moaPopupAdBackdrop';
     backdrop.className = 'moa-popup-ad-backdrop';
     backdrop.innerHTML = `
       <div class="moa-popup-ad-modal" role="dialog" aria-modal="true" aria-label="스폰서 팝업 광고">
-        <div class="moa-popup-ad-hero" style="background-image: linear-gradient(180deg, rgba(7,9,15,0.25) 0%, rgba(17,22,37,0.96) 100%), url('${ad.image}');">
-          <span class="moa-popup-ad-badge">${ad.badge}</span>
-          <button type="button" class="moa-popup-ad-close-x" aria-label="광고 닫기">✕</button>
+        <div class="moa-popup-ad-hero" style="background-image: linear-gradient(180deg, rgba(7,9,15,0.22) 0%, rgba(17,22,37,0.96) 100%), url('${ad.image}');">
+          <button type="button" class="moa-popup-ad-close-x" disabled aria-label="5초 후 닫기 가능">${remaining}</button>
         </div>
         <div class="moa-popup-ad-body">
           <div class="moa-popup-ad-eyebrow">${ad.eyebrow}</div>
           <h3 class="moa-popup-ad-title">${ad.title}</h3>
           <p class="moa-popup-ad-desc">${ad.desc}</p>
-          <div class="moa-popup-ad-actions">
-            <a href="pricing.html" class="moa-popup-ad-pass-btn">MoA Pass로 팝업 광고 제거하기 (월 3,990원)</a>
-            <button type="button" class="moa-popup-ad-dismiss-btn">닫고 계속 이용하기</button>
-          </div>
+          <a href="${ad.ctaHref}" class="moa-popup-ad-cta-btn">${ad.ctaText}</a>
         </div>
       </div>
     `;
 
+    const closeBtn = backdrop.querySelector('.moa-popup-ad-close-x');
+
     const handleClose = () => {
+      if (!canClose) return;
       closePopupAd(false);
-      // 닫은 뒤에도 미구독 상태면 앱 이용 중 40초마다 한 번씩 다시 노출
       scheduleNextPopup(40000);
     };
 
-    backdrop.querySelector('.moa-popup-ad-close-x')?.addEventListener('click', handleClose);
-    backdrop.querySelector('.moa-popup-ad-dismiss-btn')?.addEventListener('click', handleClose);
+    closeBtn?.addEventListener('click', handleClose);
     backdrop.addEventListener('click', (e) => {
-      if (e.target === backdrop) handleClose();
+      if (e.target === backdrop && canClose) handleClose();
     });
 
     document.body.appendChild(backdrop);
+
+    countdownInterval = setInterval(() => {
+      remaining -= 1;
+      if (remaining > 0) {
+        if (closeBtn) {
+          closeBtn.textContent = String(remaining);
+          closeBtn.setAttribute('aria-label', `${remaining}초 후 닫기 가능`);
+        }
+      } else {
+        clearInterval(countdownInterval);
+        countdownInterval = null;
+        canClose = true;
+        if (closeBtn) {
+          closeBtn.disabled = false;
+          closeBtn.textContent = '✕';
+          closeBtn.setAttribute('aria-label', '광고 닫기');
+        }
+      }
+    }, 1000);
   }
 
   window.addEventListener('storage', (e) => {
