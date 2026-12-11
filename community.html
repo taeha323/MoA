@@ -3,13 +3,136 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>소통 커뮤니티 — MoA</title>
+  <title>MoA — 소통 커뮤니티</title>
   <link rel="stylesheet" href="style.css" />
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <link rel="stylesheet" href="styles.css" />
+  <style>
+    .comm-layout {
+      display: grid;
+      grid-template-columns: 340px minmax(0, 1fr);
+      gap: 24px;
+      align-items: start;
+    }
+    .comm-write-card,
+    .post-card {
+      background: var(--bg-surface, #111625);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 16px;
+      padding: 20px;
+    }
+    .post-card {
+      margin-bottom: 16px;
+    }
+    .post-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 10px;
+    }
+    .post-badge {
+      font-size: 11.5px;
+      font-weight: 700;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: rgba(99, 102, 241, 0.2);
+      color: #a5b4fc;
+    }
+    .mine-badge {
+      font-size: 11px;
+      font-weight: 700;
+      padding: 3px 8px;
+      border-radius: 6px;
+      background: rgba(52, 211, 153, 0.16);
+      color: #6ee7b7;
+    }
+    .post-title {
+      margin: 0 0 8px;
+      font-size: 17px;
+      line-height: 1.4;
+    }
+    .post-body {
+      margin: 0 0 16px;
+      font-size: 14px;
+      color: #cbd5e1;
+      line-height: 1.6;
+      white-space: pre-line;
+    }
+    .post-footer {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+      padding-top: 12px;
+      border-top: 1px solid rgba(255, 255, 255, 0.07);
+      font-size: 13px;
+      color: #94a3b8;
+    }
+    .vote-group {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
+    .vote-btn {
+      padding: 6px 12px;
+      border-radius: 999px;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      background: rgba(255, 255, 255, 0.03);
+      color: #cbd5e1;
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .vote-btn.active-like {
+      border-color: #818cf8;
+      background: rgba(99, 102, 241, 0.24);
+      color: #ffffff;
+    }
+    .vote-btn.active-dislike {
+      border-color: #f87171;
+      background: rgba(239, 68, 68, 0.2);
+      color: #fecaca;
+    }
+    .owner-actions {
+      display: flex;
+      gap: 6px;
+    }
+    .owner-btn {
+      padding: 4px 10px;
+      border-radius: 8px;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      background: transparent;
+      color: #cbd5e1;
+      font-size: 12px;
+      cursor: pointer;
+    }
+    .owner-btn.delete {
+      border-color: rgba(248, 113, 113, 0.35);
+      color: #fca5a5;
+    }
+    .comm-input {
+      width: 100%;
+      padding: 10px 12px;
+      border-radius: 10px;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      background: #0b0f1a;
+      color: #f8fafc;
+      font-size: 13.5px;
+      margin-bottom: 12px;
+      box-sizing: border-box;
+    }
+    @media (max-width: 900px) {
+      .comm-layout {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
 </head>
 <body>
   <header class="site-header">
-    <div class="header-inner">
+    <div class="container header-inner">
       <a href="index.html" class="logo" aria-label="MoA 홈">
         <svg width="28" height="20" viewBox="0 0 28 20" fill="none" xmlns="http://www.w3.org/2000/svg">
           <defs>
@@ -22,6 +145,7 @@
         </svg>
         <span class="logo-text">MoA</span>
       </a>
+
       <nav class="nav-links" aria-label="주요 메뉴">
         <a href="index.html">콘텐츠 탐색</a>
         <a href="about.html">서비스 소개</a>
@@ -29,78 +153,52 @@
         <a href="community.html" class="active">소통 커뮤니티</a>
         <a href="profile.html">내 프로필 · 설정</a>
       </nav>
+
       <div class="header-cta">
-        <a href="pricing.html" class="btn btn-secondary btn-sm">월 3,990원 구독</a>
+        <a href="pricing.html" class="btn btn-secondary btn-sm">MoA Pass</a>
         <a href="player.html?id=1" class="btn btn-primary btn-sm">PIP 플레이어</a>
       </div>
     </div>
   </header>
 
-  <main id="communityPageRoot" style="padding-top: 84px;">
-    <section class="section">
-      <div class="container">
-        <div style="margin-bottom:36px;">
-          <div class="eyebrow">COMMUNITY</div>
-          <h1 class="section-title">농인·청인 시청자가 함께 나누는<br />수어 감상 & 배리어프리 커뮤니티</h1>
-          <p class="section-desc">수어 통역 후기, 인상 깊었던 수어 표현 질문, 함께 보는 감상 모임 소식을 자유롭게 공유해 보세요.</p>
-        </div>
-
-        <div class="filter-group" style="margin-bottom:28px;">
-          <button type="button" class="filter-chip comm-filter active" data-cat="ALL">전체</button>
-          <button type="button" class="filter-chip comm-filter" data-cat="작품 추천 & 후기">작품 추천 & 후기</button>
-          <button type="button" class="filter-chip comm-filter" data-cat="수어 표현 질문">수어 표현 질문</button>
-          <button type="button" class="filter-chip comm-filter" data-cat="함께 수어 공부">함께 수어 공부</button>
-        </div>
-
-        <div class="community-layout">
-          <!-- 좌측: 새 글 작성 폼 -->
-          <aside class="compose-card" aria-label="새 게시글 작성">
-            <h2 style="font-size:18px; margin-bottom:16px;">새 이야기 남기기</h2>
-            <form id="communityPostForm">
-              <div class="form-field">
-                <label for="postCategory">카테고리</label>
-                <select id="postCategory" class="form-select">
-                  <option value="작품 추천 & 후기">작품 추천 & 후기</option>
-                  <option value="수어 표현 질문">수어 표현 질문</option>
-                  <option value="함께 수어 공부">함께 수어 공부</option>
-                </select>
-              </div>
-
-              <div class="form-field">
-                <label for="postAuthor">작성자 닉네임</label>
-                <input type="text" id="postAuthor" class="form-input" placeholder="예: 부산시청자_태하" />
-              </div>
-
-              <div class="form-field">
-                <label for="postTitle">제목</label>
-                <input type="text" id="postTitle" class="form-input" placeholder="제목을 입력해 주세요" required />
-              </div>
-
-              <div class="form-field">
-                <label for="postBody">내용</label>
-                <textarea id="postBody" class="form-textarea" placeholder="감상평이나 수어 표현에 대한 질문을 자유롭게 적어 주세요." required></textarea>
-              </div>
-
-              <button type="submit" class="btn btn-primary" style="width:100%;">게시글 등록하기</button>
-            </form>
-          </aside>
-
-          <!-- 우측: 게시글 목록 -->
-          <div class="post-list" id="communityPostList"></div>
-        </div>
-      </div>
-    </section>
-  </main>
-
-  <footer class="site-footer">
-    <div class="container footer-bottom">
-      <span>© 2026 MoA. All Rights Reserved.</span>
-      <span>AI Sign Language OTT Accessibility</span>
+  <main class="container section" id="communityPageRoot">
+    <div style="margin-bottom:24px;">
+      <h1 style="margin:0 0 8px; font-size:28px;">소통 커뮤니티</h1>
+      <p style="margin:0; color:#94a3b8; font-size:14px;">
+        수어 지원 작품 후기, 수어 표현 질문, 함께 수어 공부 모임을 자유롭게 나누세요.
+      </p>
     </div>
-  </footer>
+
+    <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:24px;">
+      <button type="button" class="filter-chip comm-filter active" data-cat="ALL">전체</button>
+      <button type="button" class="filter-chip comm-filter" data-cat="작품 추천 & 후기">작품 추천 & 후기</button>
+      <button type="button" class="filter-chip comm-filter" data-cat="수어 표현 질문">수어 표현 질문</button>
+      <button type="button" class="filter-chip comm-filter" data-cat="함께 수어 공부">함께 수어 공부</button>
+    </div>
+
+    <div class="comm-layout">
+      <aside class="comm-write-card">
+        <h2 style="margin:0 0 14px; font-size:18px;">새 게시글 작성</h2>
+        <form id="communityPostForm">
+          <select id="postCategory" class="comm-input">
+            <option value="작품 추천 & 후기">작품 추천 & 후기</option>
+            <option value="수어 표현 질문">수어 표현 질문</option>
+            <option value="함께 수어 공부">함께 수어 공부</option>
+          </select>
+          <input type="text" id="postAuthor" class="comm-input" placeholder="닉네임 (예: 김태하)" />
+          <input type="text" id="postTitle" class="comm-input" placeholder="제목을 입력하세요" required />
+          <textarea id="postBody" class="comm-input" rows="5" placeholder="내용을 입력하세요" required></textarea>
+          <button type="submit" class="btn btn-primary" style="width:100%;">게시글 등록</button>
+        </form>
+      </aside>
+
+      <section id="communityPostList"></section>
+    </div>
+  </main>
 
   <script src="data.js"></script>
   <script src="supabase.js"></script>
   <script src="auth.js"></script>
   <script src="app.js"></script>
 </body>
+</html>
