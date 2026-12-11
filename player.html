@@ -3,229 +3,132 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>MoA — 배리어프리 시네마 플레이어</title>
-  <link rel="stylesheet" href="style.css?v=20261211_1" />
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <title>MoA — 배리어프리 시네마 시연 플레이어</title>
+  <link rel="stylesheet" href="styles.css" />
 </head>
-<body class="moa-body">
-  <header class="moa-navbar">
-    <div class="moa-nav-inner">
-      <a href="index.html" class="moa-logo">
-        <span class="moa-logo-mark">∞</span>
-        <span>MoA</span>
+<body>
+  <header class="site-header">
+    <div class="container header-inner">
+      <a href="index.html" class="logo" aria-label="MoA 홈">
+        <svg width="28" height="20" viewBox="0 0 28 20" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <linearGradient id="moaLogoGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stop-color="#3B82F6"/>
+              <stop offset="100%" stop-color="#A78BFA"/>
+            </linearGradient>
+          </defs>
+          <path d="M8.5 16C5.46243 16 3 13.3137 3 10C3 6.68629 5.46243 4 8.5 4C12.5 4 15.5 16 19.5 16C22.5376 16 25 13.3137 25 10C25 6.68629 22.5376 4 19.5 4C15.5 4 12.5 16 8.5 16Z" stroke="url(#moaLogoGrad)" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+        <span class="logo-text">MoA</span>
       </a>
-      <nav class="moa-nav-links">
-        <a href="index.html" class="active">콘텐츠 탐색</a>
+
+      <nav class="nav-links" aria-label="주요 메뉴">
+        <a href="index.html">콘텐츠 탐색</a>
         <a href="about.html">서비스 소개</a>
         <a href="pricing.html">멤버십</a>
         <a href="community.html">소통 커뮤니티</a>
         <a href="profile.html">내 프로필 · 설정</a>
       </nav>
-      <div class="moa-nav-actions">
-        <a href="index.html" class="btn-ghost">목록으로</a>
-        <a href="pricing.html" class="btn-primary">MoA Pass</a>
+
+      <div class="header-cta">
+        <a href="index.html" class="btn btn-secondary btn-sm">목록으로</a>
+        <a href="pricing.html" class="btn btn-primary btn-sm">MoA Pass</a>
       </div>
     </div>
   </header>
 
-  <main class="player-wrapper">
-    <div class="player-top-bar">
+  <main class="container section" id="playerPageRoot">
+    <div style="display:flex; justify-content:space-between; align-items:flex-end; gap:16px; flex-wrap:wrap; margin-bottom:24px;">
       <div>
-        <p class="player-breadcrumb">모아 · 실시간 KSL 수어 오버레이 시연</p>
-        <h1 class="player-title">모아 (MoA) — 실시간 수어 PIP 시연 플레이어</h1>
-        <p class="player-subtitle">
-          스트리밍 영상 위에 AI 수어 아바타를 PIP로 동기화합니다. PIP 창에 마우스를 올려 세부 설정을 조정하거나 외부 탭용 PIP로 분리할 수 있습니다.
+        <div id="playerMeta" style="font-size:13px; color:var(--accent-primary); font-weight:600; margin-bottom:6px;">
+          모아 · MOA 오리지널 · 실시간 수어 시연
+        </div>
+        <h1 id="playerTitle" style="margin:0 0 8px; font-size:28px;">모아 (MoA) — 배리어프리 시네마 시연작</h1>
+        <p id="playerSummary" style="margin:0; color:var(--text-secondary); font-size:14px;">
+          공식 OTT 스트리밍 위에 실시간 AI 수어 아바타를 PIP로 동기화하는 MoA 핵심 시연 영상입니다.
         </p>
       </div>
-      <div class="player-top-buttons">
-        <button type="button" id="btnTogglePip" class="btn-ghost">수어 PIP ON</button>
-        <button type="button" id="btnDetachPip" class="btn-primary" title="실제 유튜브/넷플릭스 탭 위에 띄울 수 있는 독립 PIP 창을 엽니다">
-          ⧉ 외부 탭용 PIP 분리
-        </button>
-      </div>
+      <a href="index.html" class="btn btn-secondary btn-sm">다른 작품 보기</a>
     </div>
 
-    <!-- 와이드 단일 OTT 스테이지 -->
-    <section class="ott-stage" id="ottStage" aria-label="MoA OTT 비디오 플레이어">
-      <div class="ott-badge-row">
-        <span class="ott-live-pill">● 실시간 KSL 아바타 동기화 중</span>
-        <span class="ott-cc-pill">CC + KSL</span>
-      </div>
+    <div class="player-layout-grid">
+      <div class="player-stage-card">
+        <div class="demo-video-stage" id="demoPlayerScreen">
+          <video id="demoVideoEl" muted loop playsinline></video>
 
-      <!-- YouTube 공식 IFrame 플레이어 영역 -->
-      <div class="youtube-frame-container">
-        <div id="ytPlayer"></div>
-      </div>
-
-      <!-- 하단 실시간 수어 키워드 자막 바 -->
-      <div class="ksl-subtitle-overlay" id="kslSubtitleBox">
-        <p class="ksl-caption-main" id="kslCaptionMain">“영상 재생에 맞춰 AI 수어 아바타가 표정과 손끝의 감정까지 실시간으로 통역합니다.”</p>
-        <p class="ksl-caption-gloss" id="kslCaptionGloss">[수어] 영상 · 재생 · 인공지능 · 수어 · 표정 · 감정 · 실시간 · 통역</p>
-      </div>
-
-      <!-- 플로팅 수어 아바타 PIP 위젯 -->
-      <div
-        class="pip-widget"
-        id="pipWidget"
-        role="region"
-        aria-label="수어 아바타 PIP 창"
-      >
-        <div class="pip-bg-layer" id="pipBgLayer"></div>
-
-        <!-- 마우스 호버 시 우측 상단에 나타나는 간편 컨트롤 -->
-        <div class="pip-hover-toolbar">
-          <button
-            type="button"
-            class="pip-icon-btn"
-            id="btnPipMenu"
-            title="PIP 세부 설정"
-            aria-label="PIP 세부 설정 열기"
-          >
-            ☰
-          </button>
-          <button
-            type="button"
-            class="pip-icon-btn"
-            id="btnPipClose"
-            title="PIP 숨기기"
-            aria-label="PIP 숨기기"
-          >
-            ✕
-          </button>
-        </div>
-
-        <!-- 통합 SVG 수어 아바타 렌더 영역 -->
-        <div class="pip-avatar-viewport" id="pipAvatarViewport">
-          <svg
-            id="kslAvatarSvg"
-            viewBox="0 0 220 220"
-            class="ksl-avatar-svg is-signing"
-            aria-hidden="true"
-          >
-            <!-- 몸통 및 의상 -->
-            <path
-              id="avatarTorso"
-              d="M42 215 C45 152, 72 132, 110 132 C148 132, 175 152, 178 215 Z"
-              fill="#1e2d56"
-            />
-            <!-- 브이넥 칼라 -->
-            <path d="M90 132 L110 162 L130 132 L120 132 L110 148 L100 132 Z" fill="#6c63ff" />
-            <!-- 목 -->
-            <rect x="98" y="106" width="24" height="30" rx="10" fill="#e6b89c" />
-            <!-- 뒷머리 -->
-            <path
-              id="avatarHairBack"
-              d="M68 82 C68 46, 152 46, 152 82 L156 116 C156 124, 146 126, 138 124 L82 124 C74 126, 64 124, 64 116 Z"
-              fill="#141926"
-            />
-            <!-- 얼굴 -->
-            <rect x="76" y="54" width="68" height="64" rx="32" fill="#ecc0a6" />
-            <!-- 앞머리 -->
-            <path
-              id="avatarHairFront"
-              d="M74 82 C74 50, 146 50, 146 82 C136 66, 112 64, 96 68 C84 71, 78 76, 74 82 Z"
-              fill="#141926"
-            />
-            <!-- 눈썹 & 눈 -->
-            <path d="M88 76 Q95 73 102 76" stroke="#1f2433" stroke-width="2.6" fill="none" stroke-linecap="round" />
-            <path d="M118 76 Q125 73 132 76" stroke="#1f2433" stroke-width="2.6" fill="none" stroke-linecap="round" />
-            <circle cx="95" cy="84" r="3.6" fill="#1f2433" />
-            <circle cx="125" cy="84" r="3.6" fill="#1f2433" />
-            <circle cx="96" cy="83" r="1.2" fill="#ffffff" />
-            <circle cx="126" cy="83" r="1.2" fill="#ffffff" />
-            <!-- 볼터치 & 미소 -->
-            <ellipse cx="86" cy="94" rx="5.5" ry="3" fill="#e39695" opacity="0.55" />
-            <ellipse cx="134" cy="94" rx="5.5" ry="3" fill="#e39695" opacity="0.55" />
-            <path d="M101 101 Q110 109 119 101" stroke="#a64b55" stroke-width="2.8" fill="none" stroke-linecap="round" />
-
-            <!-- 왼팔 통합 그룹 (소매 + 커프스 + 손목 + 손 일체형으로 분리 현상 방지) -->
-            <g class="avatar-arm-left" id="avatarArmLeft">
-              <path
-                id="avatarSleeveLeft"
-                d="M54 156 L50 218 L82 218 L80 156 Z"
-                fill="#223463"
-              />
-              <rect x="52" y="152" width="28" height="5" rx="2.5" fill="#6c63ff" />
-              <path
-                d="M57 152 L57 136 C57 128, 73 128, 73 136 L73 141 C78 141, 80 147, 75 150 L73 152 Z"
-                fill="#ecc0a6"
-              />
-            </g>
-
-            <!-- 오른팔 통합 그룹 -->
-            <g class="avatar-arm-right" id="avatarArmRight">
-              <path
-                id="avatarSleeveRight"
-                d="M140 156 L138 218 L170 218 L166 156 Z"
-                fill="#223463"
-              />
-              <rect x="140" y="152" width="28" height="5" rx="2.5" fill="#6c63ff" />
-              <path
-                d="M147 152 L147 141 C142 141, 140 147, 145 150 L147 152 L163 152 L163 136 C163 128, 147 128, 147 136 Z"
-                fill="#ecc0a6"
-              />
-            </g>
-          </svg>
-        </div>
-
-        <!-- 햄버거 버튼 클릭 시 열리는 미니 반투명 설정 팝오버 -->
-        <div class="pip-popover" id="pipPopover" aria-hidden="true">
-          <div class="pip-popover-header">
-            <span>PIP 설정</span>
-            <button type="button" class="pip-popover-close" id="btnClosePopover" aria-label="설정 닫기">✕</button>
+          <div class="stage-top-badges">
+            <span class="stage-pill">● 모아 오리지널 · 실시간 KSL 동기화</span>
+            <span class="stage-pill">CC + KSL</span>
           </div>
 
-          <div class="pip-control-block">
-            <span class="pip-control-label">캐릭터</span>
-            <div class="pip-char-pills" id="pipCharPills">
-              <button type="button" class="char-pill active" data-char="moa">모아</button>
-              <button type="button" class="char-pill" data-char="seoyeon">서연</button>
-              <button type="button" class="char-pill" data-char="dohyun">도현</button>
-              <button type="button" class="char-pill" data-char="nova">노바</button>
-            </div>
+          <div class="stage-caption-box">
+            <div id="playerDialogue" class="stage-dialogue">“자막을 넘어, 표정과 손끝의 감정까지 하나의 화면으로 모아냅니다.”</div>
+            <div id="playerGloss" class="stage-gloss">[수어] 자막 · 넘다 · 표정 · 손짓 · 감정 · 하나로 · 모으다</div>
           </div>
 
-          <label class="pip-slider-row">
-            <div class="pip-slider-meta">
-              <span>아바타 크기</span>
-              <strong id="valScale">100%</strong>
-            </div>
-            <input type="range" id="rangeScale" min="70" max="140" value="100" />
-          </label>
-
-          <label class="pip-slider-row">
-            <div class="pip-slider-meta">
-              <span>아바타 불투명도</span>
-              <strong id="valAvatarOpacity">95%</strong>
-            </div>
-            <input type="range" id="rangeAvatarOpacity" min="30" max="100" value="95" />
-          </label>
-
-          <label class="pip-slider-row">
-            <div class="pip-slider-meta">
-              <span>배경 불투명도</span>
-              <strong id="valBgOpacity">75%</strong>
-            </div>
-            <input type="range" id="rangeBgOpacity" min="0" max="100" value="75" />
-          </label>
-
-          <label class="pip-slider-row">
-            <div class="pip-slider-meta">
-              <span>수어 재생 속도</span>
-              <strong id="valSpeed">1.0x</strong>
-            </div>
-            <input type="range" id="rangeSpeed" min="0.7" max="1.6" step="0.1" value="1.0" />
-          </label>
-
-          <div class="pip-toggle-row">
-            <span>위치 잠금</span>
-            <input type="checkbox" id="chkLockPosition" />
+          <div class="pip-widget pos-bottom-right" id="liveDemoPip" title="드래그하여 원하는 위치로 이동">
+            <div class="pip-badge">KSL AI</div>
+            <div class="avatar-figure"></div>
           </div>
+        </div>
 
-          <button type="button" class="pip-save-btn" id="btnSavePipPrefs">현재 설정 저장</button>
+        <div class="player-transport-bar">
+          <button type="button" class="btn btn-secondary btn-sm" id="videoPlayPauseBtn">▶ 재생</button>
+          <input type="range" id="videoSeekBar" min="0" max="100" value="0" style="flex:1; accent-color:var(--accent-primary);" />
+          <span id="videoTimeText" style="font-size:12px; color:var(--text-muted); font-variant-numeric:tabular-nums;">00:00 / 00:05</span>
         </div>
       </div>
-    </section>
+
+      <aside class="player-control-panel">
+        <h2 style="margin:0 0 6px; font-size:18px;">수어 아바타 개인화 컨트롤</h2>
+        <p style="margin:0 0 18px; font-size:13px; color:var(--text-secondary); line-height:1.5;">
+          아바타를 마우스로 직접 끌어 원하는 위치에 놓고 크기와 투명도를 조절하세요.
+        </p>
+
+        <div class="ctrl-row" style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px;">
+          <span style="font-size:13px; font-weight:600;">수어 아바타 오버레이</span>
+          <button type="button" class="btn btn-secondary btn-sm" id="demoPipToggle">아바타 ON</button>
+        </div>
+
+        <div style="margin-bottom:16px;">
+          <div style="display:flex; justify-content:space-between; font-size:13px; margin-bottom:8px;">
+            <span style="font-weight:600;">수어 아바타 캐릭터</span>
+            <span id="demoCharActiveLabel" style="color:var(--accent-primary); font-size:12px;">모아 (표준 AI 아바타)</span>
+          </div>
+          <div class="char-grid">
+            <button type="button" class="char-btn active" data-char="moa">모아 · 표준형</button>
+            <button type="button" class="char-btn" data-char="seoyeon">서연 · 감성형</button>
+            <button type="button" class="char-btn" data-char="dohyun">도현 · 선명형</button>
+            <button type="button" class="char-btn" data-char="nova">노바 · 미니멀</button>
+          </div>
+        </div>
+
+        <label class="ctrl-slider-label">
+          <div class="ctrl-slider-head"><span>아바타 크기</span><span id="demoScaleLabel">100%</span></div>
+          <input type="range" id="demoScaleRange" min="75" max="140" value="100" />
+        </label>
+
+        <label class="ctrl-slider-label">
+          <div class="ctrl-slider-head"><span>아바타 불투명도</span><span id="demoOpacityLabel">95%</span></div>
+          <input type="range" id="demoOpacityRange" min="45" max="100" value="95" />
+        </label>
+
+        <label class="ctrl-slider-label">
+          <div class="ctrl-slider-head"><span>배경 박스 불투명도</span><span id="demoBgOpacityLabel">75%</span></div>
+          <input type="range" id="demoBgOpacityRange" min="0" max="100" value="75" />
+        </label>
+
+        <label class="ctrl-slider-label">
+          <div class="ctrl-slider-head"><span>수어 재생 속도</span><span id="demoSpeedLabel">1.0x</span></div>
+          <input type="range" id="demoSpeedRange" min="0.7" max="1.4" step="0.1" value="1.0" />
+        </label>
+
+        <button type="button" class="btn btn-primary" id="demoSavePrefsBtn" style="width:100%; margin-top:6px;">
+          이 설정을 내 기본값으로 저장
+        </button>
+        <div id="demoSaveStatus" style="margin-top:8px; font-size:12px; color:#4ade80;"></div>
+      </aside>
+    </div>
   </main>
 
   <script src="data.js"></script>
@@ -233,3 +136,4 @@
   <script src="auth.js"></script>
   <script src="app.js"></script>
 </body>
+</html>
