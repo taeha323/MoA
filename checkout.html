@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MoA — MoA Pass 멤버십 결제</title>
+  <link rel="stylesheet" href="style.css" />
+  <link rel="stylesheet" href="styles.css" />
+  <style>
+    .checkout-wrap {
+      max-width: 880px;
+      margin: 0 auto;
+      display: grid;
+      grid-template-columns: minmax(0, 1.2fr) minmax(0, 0.8fr);
+      gap: 24px;
+      align-items: start;
+    }
+    .checkout-card {
+      background: var(--bg-surface, #111625);
+      border: 1px solid rgba(255, 255, 255, 0.09);
+      border-radius: 18px;
+      padding: 26px;
+    }
+    .pay-methods {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      margin-bottom: 18px;
+    }
+    .pay-method-btn {
+      padding: 12px 8px;
+      border-radius: 12px;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      background: rgba(255, 255, 255, 0.03);
+      color: #cbd5e1;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .pay-method-btn.active {
+      border-color: #818cf8;
+      background: rgba(99, 102, 241, 0.24);
+      color: #ffffff;
+    }
+    .chk-input {
+      width: 100%;
+      padding: 11px 14px;
+      border-radius: 10px;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      background: #0b0f1a;
+      color: #f8fafc;
+      font-size: 14px;
+      margin-bottom: 12px;
+      box-sizing: border-box;
+    }
+    @media (max-width: 780px) {
+      .checkout-wrap {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header class="site-header">
+    <div class="container header-inner">
+      <a href="index.html" class="logo" aria-label="MoA 홈">
+        <svg width="28" height="20" viewBox="0 0 28 20" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <linearGradient id="moaLogoGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stop-color="#3B82F6"/>
+              <stop offset="100%" stop-color="#A78BFA"/>
+            </linearGradient>
+          </defs>
+          <path d="M8.5 16C5.46243 16 3 13.3137 3 10C3 6.68629 5.46243 4 8.5 4C12.5 4 15.5 16 19.5 16C22.5376 16 25 13.3137 25 10C25 6.68629 22.5376 4 19.5 4C15.5 4 12.5 16 8.5 16Z" stroke="url(#moaLogoGrad)" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+        <span class="logo-text">MoA</span>
+      </a>
+
+      <nav class="nav-links" aria-label="주요 메뉴">
+        <a href="index.html">콘텐츠 탐색</a>
+        <a href="about.html">서비스 소개</a>
+        <a href="pricing.html" class="active">멤버십</a>
+        <a href="community.html">소통 커뮤니티</a>
+        <a href="profile.html">내 프로필 · 설정</a>
+      </nav>
+
+      <div class="header-cta">
+        <a href="pricing.html" class="btn btn-secondary btn-sm">이전으로</a>
+      </div>
+    </div>
+  </header>
+
+  <main class="container section" id="checkoutPageRoot">
+    <div style="max-width:880px; margin:0 auto 24px;">
+      <h1 style="margin:0 0 8px; font-size:28px;">MoA Pass 정기구독 결제</h1>
+      <p style="margin:0; color:#94a3b8; font-size:14px;">결제 완료 즉시 모든 광고 배너가 제거되고 4종 수어 아바타 커스텀 기능이 활성화됩니다.</p>
+    </div>
+
+    <div class="checkout-wrap" id="checkoutFormWrap">
+      <div class="checkout-card">
+        <h2 style="margin:0 0 14px; font-size:18px;">결제 수단 선택</h2>
+        <div class="pay-methods" id="payMethodGroup">
+          <button type="button" class="pay-method-btn active" data-method="신용/체크카드">신용/체크카드</button>
+          <button type="button" class="pay-method-btn" data-method="카카오페이">카카오페이</button>
+          <button type="button" class="pay-method-btn" data-method="토스페이">토스페이</button>
+        </div>
+
+        <label style="display:block; font-size:13px; color:#cbd5e1; margin-bottom:6px;">구독자 이름</label>
+        <input type="text" id="chkUserName" class="chk-input" value="김태하" required />
+
+        <label style="display:block; font-size:13px; color:#cbd5e1; margin-bottom:6px;">영수증 수신 이메일</label>
+        <input type="email" id="chkUserEmail" class="chk-input" placeholder="example@moa.kr" required />
+
+        <label style="display:flex; align-items:center; gap:8px; font-size:13px; color:#cbd5e1; margin:14px 0 20px;">
+          <input type="checkbox" id="chkAgreeTerms" checked />
+          <span>매월 3,990원 정기결제 및 이용약관에 동의합니다. (언제든 해지 가능)</span>
+        </label>
+
+        <button type="button" class="btn btn-primary" id="btnCompleteCheckout" style="width:100%; padding:14px; font-size:15px;">
+          3,990원 결제하고 MoA Pass 시작하기
+        </button>
+      </div>
+
+      <aside class="checkout-card">
+        <h2 style="margin:0 0 14px; font-size:18px;">주문 요약</h2>
+        <div style="display:flex; justify-content:space-between; font-size:14px; margin-bottom:10px; color:#cbd5e1;">
+          <span>상품명</span>
+          <strong>MoA Pass (월간)</strong>
+        </div>
+        <div style="display:flex; justify-content:space-between; font-size:14px; margin-bottom:10px; color:#cbd5e1;">
+          <span>선택 결제수단</span>
+          <strong id="selectedPayMethodLabel">신용/체크카드</strong>
+        </div>
+        <hr style="border:none; border-top:1px solid rgba(255,255,255,0.08); margin:16px 0;" />
+        <div style="display:flex; justify-content:space-between; align-items:baseline; margin-bottom:16px;">
+          <span style="font-size:14px; color:#94a3b8;">최종 결제 금액</span>
+          <strong style="font-size:24px; color:#818cf8;">3,990원</strong>
+        </div>
+        <div style="font-size:12.5px; color:#94a3b8; line-height:1.55; background:rgba(255,255,255,0.03); padding:12px; border-radius:10px;">
+          • 사이트 내 모든 좌우·하단 광고 즉시 비활성화<br/>
+          • 4종 수어 아바타 및 위치·투명도 프리셋 저장
+        </div>
+      </aside>
+    </div>
+
+    <div id="checkoutCompleteBox" style="display:none; max-width:540px; margin:24px auto; text-align:center; background:var(--bg-surface, #111625); border:1px solid #818cf8; border-radius:20px; padding:36px 28px;">
+      <div style="font-size:40px; margin-bottom:12px;">✓</div>
+      <h2 style="margin:0 0 10px; font-size:24px;">MoA Pass 결제가 완료되었습니다!</h2>
+      <p style="margin:0 0 24px; color:#94a3b8; font-size:14px; line-height:1.6;">
+        지금부터 모든 광고 배너가 제거되며, 실시간 수어 PIP 플레이어를 제한 없이 이용하실 수 있습니다.
+      </p>
+      <a href="index.html" class="btn btn-primary" style="width:100%;">콘텐츠 탐색으로 돌아가기</a>
+    </div>
+  </main>
+
+  <script src="data.js"></script>
+  <script src="supabase.js"></script>
+  <script src="auth.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
