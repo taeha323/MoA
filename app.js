@@ -1,4 +1,4 @@
-/* app.js — MoA 전체 페이지 통합 인터랙션 (콘텐츠 카드 전체 히트박스 클릭 전환) */
+/* app.js — MoA 전체 페이지 통합 인터랙션 (모아 작품 2종 클릭 시 player.html 이동 차단 및 전용 시연 모달 실행) */
 (function () {
   const PREFS_KEY = 'moa_pip_prefs_v5';
   const SUB_KEY = 'moa_pass_subscribed';
@@ -106,7 +106,8 @@
       /* 배경 박스 불투명도와 아바타 불투명도 분리 */
       #liveDemoPip.pip-widget,
       #pipWidget.pip-widget,
-      .hero-preview .pip-widget {
+      .hero-preview .pip-widget,
+      #moaPreviewModalPip.pip-widget {
         background: rgba(15, 23, 42, var(--pip-bg-alpha, 0.75)) !important;
         transition: background-color 0.12s ease, border-color 0.12s ease, box-shadow 0.12s ease;
       }
@@ -211,14 +212,16 @@
 
       #liveDemoPip .avatar-figure,
       #pipWidget .pip-avatar-viewport,
-      .hero-preview .avatar-figure {
+      .hero-preview .avatar-figure,
+      #moaPreviewModalPip .avatar-figure {
         opacity: var(--pip-avatar-alpha, 0.95) !important;
         background: transparent !important;
         border-radius: inherit;
         overflow: hidden;
       }
       #liveDemoPip .avatar-figure,
-      #pipWidget .pip-avatar-viewport {
+      #pipWidget .pip-avatar-viewport,
+      #moaPreviewModalPip .avatar-figure {
         position: absolute !important;
         inset: 0 !important;
         width: 100% !important;
@@ -269,6 +272,93 @@
         100% {
           transform: scale(1.03) translateY(0px) rotate(0deg);
         }
+      }
+
+      /* 모아 오리지널 전용 시연 모달 */
+      .moa-original-modal-backdrop {
+        position: fixed;
+        inset: 0;
+        z-index: 9998;
+        background: rgba(7, 9, 15, 0.84);
+        backdrop-filter: blur(8px);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 20px;
+      }
+      .moa-original-modal {
+        width: 100%;
+        max-width: 820px;
+        background: #0f1422;
+        border: 1px solid rgba(129, 140, 248, 0.32);
+        border-radius: 18px;
+        overflow: hidden;
+        box-shadow: 0 24px 64px rgba(0, 0, 0, 0.72);
+        color: #f8fafc;
+      }
+      .moa-original-modal-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 16px 20px;
+        border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+      }
+      .moa-original-modal-close {
+        width: 34px;
+        height: 34px;
+        border-radius: 999px;
+        border: 1px solid rgba(255, 255, 255, 0.18);
+        background: rgba(255, 255, 255, 0.06);
+        color: #f8fafc;
+        font-size: 16px;
+        cursor: pointer;
+        display: grid;
+        place-items: center;
+      }
+      .moa-original-modal-close:hover {
+        background: rgba(99, 102, 241, 0.35);
+      }
+      .moa-original-modal-stage {
+        position: relative;
+        width: 100%;
+        aspect-ratio: 16 / 9;
+        background-size: cover;
+        background-position: center;
+        display: flex;
+        align-items: flex-end;
+        padding: 20px;
+        box-sizing: border-box;
+      }
+      .moa-original-modal-stage video {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+      }
+      .moa-original-modal-caption {
+        position: relative;
+        z-index: 3;
+        max-width: calc(100% - 210px);
+        background: rgba(11, 15, 25, 0.82);
+        border: 1px solid rgba(255, 255, 255, 0.14);
+        border-radius: 12px;
+        padding: 12px 16px;
+        font-size: 14px;
+        line-height: 1.5;
+        color: #f1f5f9;
+      }
+      #moaPreviewModalPip {
+        position: absolute;
+        right: 18px;
+        bottom: 18px;
+        width: 180px;
+        height: 140px;
+        border-radius: 14px;
+        border: 1px solid rgba(255, 255, 255, 0.24);
+        box-shadow: 0 12px 28px rgba(0, 0, 0, 0.55);
+        z-index: 4;
+        overflow: hidden;
       }
     `;
     document.head.appendChild(style);
@@ -380,6 +470,71 @@
     }
   }
 
+  /* 모아 오리지널 콘텐츠인지 판별 (player.html 이동 차단 대상) */
+  function isMoaOriginalItem(item) {
+    if (!item) return false;
+    return (
+      item.platform === '모아' ||
+      Boolean(item.isDemo) ||
+      (item.demoUrl && item.demoUrl.includes('player.html')) ||
+      (item.officialUrl && item.officialUrl.includes('player.html'))
+    );
+  }
+
+  /* player.html로 이동하지 않고 현재 화면에서 바로 여는 모아 작품 시연 모달 */
+  function openMoaOriginalModal(item) {
+    if (!item) return;
+    injectAvatarMotionStyles();
+
+    const existing = document.getElementById('moaOriginalModalBackdrop');
+    if (existing) existing.remove();
+
+    const prefs = getPrefs();
+    const cleanSummary = (item.summary || '').replace(/실시간\s*/g, '');
+    const cleanGenre = (item.genre || '').replace(/실시간\s*/g, '');
+
+    const backdrop = document.createElement('div');
+    backdrop.id = 'moaOriginalModalBackdrop';
+    backdrop.className = 'moa-original-modal-backdrop';
+    backdrop.innerHTML = `
+      <div class="moa-original-modal" role="dialog" aria-modal="true" aria-label="${item.title}">
+        <div class="moa-original-modal-header">
+          <div>
+            <div style="font-size:12px; font-weight:700; color:#818cf8; margin-bottom:2px;">${item.platform} · ${cleanGenre} · ${item.year || '2026'} (${item.duration || ''})</div>
+            <h3 style="margin:0; font-size:18px; color:#ffffff;">${item.title}</h3>
+          </div>
+          <button type="button" class="moa-original-modal-close" aria-label="닫기">✕</button>
+        </div>
+        <div class="moa-original-modal-stage" style="background-image: linear-gradient(rgba(7,9,15,0.28), rgba(7,9,15,0.65)), url('${item.poster}');">
+          ${item.videoUrl ? `<video src="${item.videoUrl}" autoplay loop muted playsinline></video>` : ''}
+          <div class="moa-original-modal-caption">
+            <div style="font-size:11px; font-weight:700; color:#a5b4fc; margin-bottom:4px;">KSL 수어 지원 · ${AVATAR_META[prefs.character]?.name || '모아'} 아바타 동기화 중</div>
+            <div>${cleanSummary}</div>
+          </div>
+          <div id="moaPreviewModalPip" class="pip-widget"></div>
+        </div>
+      </div>
+    `;
+
+    const closeModal = () => backdrop.remove();
+    backdrop.querySelector('.moa-original-modal-close')?.addEventListener('click', closeModal);
+    backdrop.addEventListener('click', (e) => {
+      if (e.target === backdrop) closeModal();
+    });
+
+    document.body.appendChild(backdrop);
+
+    const modalPip = document.getElementById('moaPreviewModalPip');
+    if (modalPip) {
+      const bgAlpha = (prefs.bgOpacity !== undefined ? prefs.bgOpacity : 75) / 100;
+      const avAlpha = (prefs.opacity !== undefined ? prefs.opacity : 95) / 100;
+      modalPip.style.setProperty('--pip-bg-alpha', String(bgAlpha));
+      modalPip.style.setProperty('--pip-avatar-alpha', String(avAlpha));
+      modalPip.style.setProperty('--sign-speed', String(Number(prefs.speed) || 1.0));
+      applyAvatarCharacterTheme(modalPip, prefs.character, 'smile');
+    }
+  }
+
   /* 1. 메인 홈 (index.html) */
   function initHome() {
     const grid = document.getElementById('catalogPageGrid');
@@ -430,14 +585,19 @@
 
       if (heroWatchBtn) {
         heroWatchBtn.textContent = '바로가기';
-        if (item.isDemo) {
-          heroWatchBtn.href = item.demoUrl || `player.html?id=${item.id}`;
+        if (isMoaOriginalItem(item)) {
+          heroWatchBtn.href = '#';
           heroWatchBtn.removeAttribute('target');
           heroWatchBtn.removeAttribute('rel');
+          heroWatchBtn.onclick = (e) => {
+            e.preventDefault();
+            openMoaOriginalModal(item);
+          };
         } else {
           heroWatchBtn.href = item.officialUrl;
           heroWatchBtn.target = '_blank';
           heroWatchBtn.rel = 'noopener noreferrer';
+          heroWatchBtn.onclick = null;
         }
       }
 
@@ -501,11 +661,10 @@
       }
 
       grid.innerHTML = filtered.map((item) => {
-        const isInternalPlayer = item.isDemo || (item.officialUrl && item.officialUrl.includes('player.html'));
-        const targetHref = item.demoUrl || (isInternalPlayer ? `player.html?id=${item.id}` : item.officialUrl);
-        const linkAttrs = isInternalPlayer
-          ? `href="${targetHref}"`
-          : `href="${targetHref}" target="_blank" rel="noopener noreferrer"`;
+        const isMoaItem = isMoaOriginalItem(item);
+        const linkAttrs = isMoaItem
+          ? `href="#" data-moa-modal-id="${item.id}"`
+          : `href="${item.officialUrl}" target="_blank" rel="noopener noreferrer"`;
 
         const cleanSummary = (item.summary || '').replace(/실시간\s*/g, '');
         const subInfoHtml = item.platform === 'YouTube'
@@ -529,6 +688,15 @@
           </a>
         `;
       }).join('');
+
+      grid.querySelectorAll('a[data-moa-modal-id]').forEach((cardEl) => {
+        cardEl.addEventListener('click', (e) => {
+          e.preventDefault();
+          const targetId = Number(cardEl.getAttribute('data-moa-modal-id'));
+          const targetItem = allContents.find((c) => c.id === targetId);
+          if (targetItem) openMoaOriginalModal(targetItem);
+        });
+      });
     }
 
     filterChips.forEach((chip) => {
@@ -555,7 +723,7 @@
     });
   }
 
-  /* 2-A. 기본 PIP 플레이어 (player.html) */
+  /* 2-A. 아바타 설정 페이지 (player.html) */
   function initStandardPlayer() {
     const root = document.getElementById('playerPageRoot');
     if (!root) return;
@@ -563,14 +731,13 @@
     stripRealtimeText(root);
 
     const params = new URLSearchParams(window.location.search);
-    const hasExplicitContentId = params.has('id');
     const id = Number(params.get('id')) || 1;
     const contents = (window.MOA_DATA && window.MOA_DATA.contents) || [];
     const item = contents.find((c) => c.id === id) || contents[0] || {
-      title: '미드나잇 아카이브: 침묵의 기록',
+      title: '아바타 설정',
       platform: '모아',
-      genre: '미스터리 · 스릴러',
-      summary: '사라진 음성 기록 속 숨겨진 단서를 추적하는 기록보관소 큐레이터의 이야기. AI 수어 통역 PIP 시연 지원작입니다.',
+      genre: 'MOA 오리지널 · 수어 시연',
+      summary: '',
       poster: 'https://images.unsplash.com/photo-1536440136628-849c177e76a1?auto=format&fit=crop&w=1200&q=80'
     };
 
@@ -585,21 +752,9 @@
     const dialogueEl = document.getElementById('playerDialogue');
     const glossEl = document.getElementById('playerGloss');
 
-    if (hasExplicitContentId) {
-      if (metaEl) {
-        metaEl.style.display = '';
-        metaEl.textContent = `${item.platform} · ${item.genre.replace(/실시간\s*/g, '')}`;
-      }
-      if (titleEl) titleEl.textContent = item.title;
-      if (summaryEl) {
-        summaryEl.style.display = '';
-        summaryEl.textContent = (item.summary || '').replace(/실시간\s*/g, '');
-      }
-    } else {
-      if (metaEl) metaEl.style.display = 'none';
-      if (titleEl) titleEl.textContent = '아바타 설정';
-      if (summaryEl) summaryEl.style.display = 'none';
-    }
+    if (metaEl) metaEl.style.display = 'none';
+    if (titleEl) titleEl.textContent = '아바타 설정';
+    if (summaryEl) summaryEl.style.display = 'none';
 
     const prefs = getPrefs();
     prefs.enabled = true;
