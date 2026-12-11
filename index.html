@@ -90,7 +90,7 @@
       background: #818cf8;
     }
 
-    /* 좌우 사이드 광고 + 중앙 3열 콘텐츠 그리드 레이아웃 */
+    /* 좌우 사이드 배너 + 중앙 3열 콘텐츠 그리드 레이아웃 (항상 고정 유지) */
     .catalog-with-ads {
       position: relative;
       z-index: 3;
@@ -102,6 +102,7 @@
       gap: 24px;
       align-items: start;
     }
+
     .side-ad-rail {
       position: sticky;
       top: 88px;
@@ -206,7 +207,7 @@
 
     @media (max-width: 1280px) {
       .catalog-with-ads {
-        grid-template-columns: 1fr;
+        grid-template-columns: minmax(0, 1fr);
         max-width: 1200px;
       }
       .side-ad-rail {
@@ -326,8 +327,8 @@
           <div style="display:flex; align-items:center; gap:14px;">
             <span style="font-size:11px; font-weight:700; padding:4px 8px; border-radius:6px; background:rgba(255,255,255,0.08); color:#94a3b8;">AD</span>
             <div>
-              <strong style="display:block; font-size:15px; margin-bottom:3px;">광고 없이 몰입하는 MoA Pass — 월 3,990원</strong>
-              <span style="font-size:13px; color:#94a3b8;">전 회차 무제한 수어 PIP 오버레이와 아바타 크기·위치 저장 기능을 광고 없이 바로 이용하세요.</span>
+              <strong style="display:block; font-size:15px; margin-bottom:3px;">팝업 광고 없이 몰입하는 MoA Pass — 월 3,990원</strong>
+              <span style="font-size:13px; color:#94a3b8;">전 회차 무제한 수어 PIP 오버레이와 아바타 크기·위치 저장 기능을 팝업 광고 방해 없이 바로 이용하세요.</span>
             </div>
           </div>
           <a href="pricing.html" class="btn btn-secondary btn-sm">멤버십 자세히 보기</a>
