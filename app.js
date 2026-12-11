@@ -1,4 +1,4 @@
-/* app.js — MoA 전체 페이지 통합 인터랙션 (문구 정리 & PIP 플레이어 아바타 복구) */
+/* app.js — MoA 전체 페이지 통합 인터랙션 (전체화면 전환 시 PIP 비율 좌표 동기화) */
 (function () {
   const PREFS_KEY = 'moa_pip_prefs_v5';
   const SUB_KEY = 'moa_pass_subscribed';
@@ -64,6 +64,8 @@
     position: 'bottom-right',
     customX: null,
     customY: null,
+    relX: null,
+    relY: null,
     locked: false,
     speed: 1.0
   };
@@ -557,7 +559,6 @@
     const root = document.getElementById('playerPageRoot');
     if (!root) return;
 
-    /* '실시간' 텍스트 정리 & 우측 설정 패널 제목을 '아바타 설정'으로 간소화 */
     stripRealtimeText(root);
     const panelHeadings = root.querySelectorAll('h2, h3');
     panelHeadings.forEach((el) => {
@@ -610,7 +611,6 @@
       screenBox.appendChild(pipBox);
     }
 
-    /* screenBox가 position: relative인지 보장하여 아바타 PIP가 정확히 내부에 표시되도록 설정 */
     if (screenBox && getComputedStyle(screenBox).position === 'static') {
       screenBox.style.position = 'relative';
     }
@@ -928,10 +928,9 @@
     const popover = document.getElementById('pipPopover');
     if (!stage || !pipBox) return;
 
-    /* 좌측 상단 배지에서 '실시간' 제거 */
     stripRealtimeText(stage);
 
-    /* 좌측 하단 자막 박스("영화 속 핵심 장면...") 완전 제거 */
+    /* 좌측 하단 자막 박스 완전 제거 */
     const captionMainEl = document.getElementById('kslCaptionMain');
     if (captionMainEl) {
       const captionBox = captionMainEl.closest('.ksl-caption-box, .caption-overlay, .ksl-subtitle-box') || captionMainEl.parentElement;
@@ -940,7 +939,6 @@
       }
     }
 
-    /* 설정창을 PIP 박스 내부 자식으로 유지해 드래그 시 함께 이동하도록 보장 */
     if (popover && popover.parentElement !== pipBox) {
       pipBox.appendChild(popover);
     }
@@ -960,6 +958,35 @@
     let currentMood = 'smile';
     let ytPlayer = null;
     let cueTimer = null;
+
+    /* 현재 스테이지 크기와 PIP 배율에 따른 이동 가능 CSS 좌표 경계 계산 */
+    function getPipBounds() {
+      const stageRect = stage.getBoundingClientRect();
+      const scaleRatio = (prefs.scale || 100) / 100;
+      const baseW = pipBox.offsetWidth || 220;
+      const baseH = pipBox.offsetHeight || 168;
+      const scaledW = baseW * scaleRatio;
+      const scaledH = baseH * scaleRatio;
+
+      const minCssLeft = scaledW - baseW;
+      const maxCssLeft = Math.max(minCssLeft, stageRect.width - baseW);
+      const minCssTop = 0;
+      const maxCssTop = Math.max(0, stageRect.height - scaledH);
+
+      return { stageRect, minCssLeft, maxCssLeft, minCssTop, maxCssTop };
+    }
+
+    /* 픽셀 좌표를 0~1 정규화 비율로 변환 저장 */
+    function updateNormalizedPosition(cssLeft, cssTop) {
+      const { minCssLeft, maxCssLeft, minCssTop, maxCssTop } = getPipBounds();
+      const spanX = maxCssLeft - minCssLeft;
+      const spanY = maxCssTop - minCssTop;
+
+      prefs.relX = spanX > 0 ? Math.min(1, Math.max(0, (cssLeft - minCssLeft) / spanX)) : 1;
+      prefs.relY = spanY > 0 ? Math.min(1, Math.max(0, (cssTop - minCssTop) / spanY)) : 1;
+      prefs.customX = Math.round(cssLeft);
+      prefs.customY = Math.round(cssTop);
+    }
 
     function updatePopoverSide() {
       const stageRect = stage.getBoundingClientRect();
@@ -986,11 +1013,33 @@
       pipBox.classList.toggle('is-hidden', !prefs.enabled);
       pipBox.classList.toggle('bg-transparent', bgAlpha <= 0.05);
 
-      if (prefs.position === 'custom' && typeof prefs.customX === 'number' && typeof prefs.customY === 'number') {
-        pipBox.style.right = 'auto';
-        pipBox.style.bottom = 'auto';
-        pipBox.style.left = `${prefs.customX}px`;
-        pipBox.style.top = `${prefs.customY}px`;
+      if (prefs.position === 'custom') {
+        const { minCssLeft, maxCssLeft, minCssTop, maxCssTop } = getPipBounds();
+        let targetLeft;
+        let targetTop;
+
+        if (typeof prefs.relX === 'number' && typeof prefs.relY === 'number') {
+          targetLeft = minCssLeft + (maxCssLeft - minCssLeft) * prefs.relX;
+          targetTop = minCssTop + (maxCssTop - minCssTop) * prefs.relY;
+        } else if (typeof prefs.customX === 'number' && typeof prefs.customY === 'number') {
+          targetLeft = prefs.customX;
+          targetTop = prefs.customY;
+        }
+
+        if (typeof targetLeft === 'number' && typeof targetTop === 'number') {
+          const clampedLeft = Math.round(Math.min(Math.max(minCssLeft, targetLeft), maxCssLeft));
+          const clampedTop = Math.round(Math.min(Math.max(minCssTop, targetTop), maxCssTop));
+          pipBox.style.right = 'auto';
+          pipBox.style.bottom = 'auto';
+          pipBox.style.left = `${clampedLeft}px`;
+          pipBox.style.top = `${clampedTop}px`;
+          updateNormalizedPosition(clampedLeft, clampedTop);
+        }
+      } else {
+        pipBox.style.left = 'auto';
+        pipBox.style.top = 'auto';
+        pipBox.style.right = '20px';
+        pipBox.style.bottom = '56px';
       }
 
       if (forceRebuildAvatar) {
@@ -1070,13 +1119,17 @@
 
     const btnFullscreen = document.getElementById('btnStageFullscreen');
     const fsSymbolIcon = document.getElementById('fsSymbolIcon');
-    function syncFullscreenButton() {
-      if (!btnFullscreen || !fsSymbolIcon) return;
-      const isFs = Boolean(document.fullscreenElement || document.webkitFullscreenElement);
-      btnFullscreen.setAttribute('aria-label', isFs ? '전체화면 종료' : '전체화면 전환');
-      fsSymbolIcon.innerHTML = isFs
-        ? '<polyline points="4 10 10 10 10 4"></polyline><line x1="10" y1="10" x2="3" y2="3"></line><polyline points="20 14 14 14 14 20"></polyline><line x1="14" y1="14" x2="21" y2="21"></line>'
-        : '<polyline points="10 4 4 4 4 10"></polyline><line x1="4" y1="4" x2="10" y2="10"></line><polyline points="14 20 20 20 20 14"></polyline><line x1="20" y1="20" x2="14" y2="14"></line>';
+    function handleStageViewportChange() {
+      if (btnFullscreen && fsSymbolIcon) {
+        const isFs = Boolean(document.fullscreenElement || document.webkitFullscreenElement);
+        btnFullscreen.setAttribute('aria-label', isFs ? '전체화면 종료' : '전체화면 전환');
+        fsSymbolIcon.innerHTML = isFs
+          ? '<polyline points="4 10 10 10 10 4"></polyline><line x1="10" y1="10" x2="3" y2="3"></line><polyline points="20 14 14 14 14 20"></polyline><line x1="14" y1="14" x2="21" y2="21"></line>'
+          : '<polyline points="10 4 4 4 4 10"></polyline><line x1="4" y1="4" x2="10" y2="10"></line><polyline points="14 20 20 20 20 14"></polyline><line x1="20" y1="20" x2="14" y2="14"></line>';
+      }
+      /* 전체화면 진입/해제 직후 레이아웃 안정화 시점에 비율 좌표 재계산 */
+      requestAnimationFrame(() => applyPipStyles(false));
+      setTimeout(() => applyPipStyles(false), 120);
     }
 
     btnFullscreen?.addEventListener('click', async () => {
@@ -1097,8 +1150,16 @@
       } catch (err) {}
     });
 
-    document.addEventListener('fullscreenchange', syncFullscreenButton);
-    document.addEventListener('webkitfullscreenchange', syncFullscreenButton);
+    document.addEventListener('fullscreenchange', handleStageViewportChange);
+    document.addEventListener('webkitfullscreenchange', handleStageViewportChange);
+    window.addEventListener('resize', handleStageViewportChange);
+
+    if (typeof ResizeObserver === 'function') {
+      const stageResizeObserver = new ResizeObserver(() => {
+        applyPipStyles(false);
+      });
+      stageResizeObserver.observe(stage);
+    }
 
     function startCueSync() {
       stopCueSync();
@@ -1145,19 +1206,13 @@
 
     pipBox.addEventListener('pointermove', (e) => {
       if (!dragging) return;
-      const stageRect = stage.getBoundingClientRect();
-      const scaleRatio = (prefs.scale || 100) / 100;
-      const scaledW = pipBox.offsetWidth * scaleRatio;
-      const scaledH = pipBox.offsetHeight * scaleRatio;
+      const { minCssLeft, maxCssLeft, minCssTop, maxCssTop } = getPipBounds();
 
-      const minCssLeft = scaledW - pipBox.offsetWidth;
-      const maxCssLeft = stageRect.width - pipBox.offsetWidth;
-      const minCssTop = 0;
-      const maxCssTop = Math.max(0, stageRect.height - scaledH);
+      const nextLeft = Math.round(Math.min(Math.max(minCssLeft, originCssLeft + (e.clientX - startX)), maxCssLeft));
+      const nextTop = Math.round(Math.min(Math.max(minCssTop, originCssTop + (e.clientY - startY)), maxCssTop));
 
       prefs.position = 'custom';
-      prefs.customX = Math.round(Math.min(Math.max(minCssLeft, originCssLeft + (e.clientX - startX)), maxCssLeft));
-      prefs.customY = Math.round(Math.min(Math.max(minCssTop, originCssTop + (e.clientY - startY)), maxCssTop));
+      updateNormalizedPosition(nextLeft, nextTop);
       applyPipStyles(false);
     });
 
@@ -1188,12 +1243,12 @@
         if (spaceRight < neededRight) {
           const shiftLeft = neededRight - spaceRight;
           const currentCssLeft = (pipRect.right - stageRect.left) - pipBox.offsetWidth;
-          const scaleRatio = (prefs.scale || 100) / 100;
-          const minCssLeft = (pipBox.offsetWidth * scaleRatio) - pipBox.offsetWidth;
+          const { minCssLeft } = getPipBounds();
+          const nextLeft = Math.round(Math.max(minCssLeft, currentCssLeft - shiftLeft));
+          const nextTop = Math.round(pipRect.top - stageRect.top);
 
           prefs.position = 'custom';
-          prefs.customX = Math.round(Math.max(minCssLeft, currentCssLeft - shiftLeft));
-          prefs.customY = Math.round(pipRect.top - stageRect.top);
+          updateNormalizedPosition(nextLeft, nextTop);
           applyPipStyles(false);
         }
       }
@@ -1622,6 +1677,8 @@
           position: (posInput ? posInput.value : 'bottom-right') || 'bottom-right',
           customX: null,
           customY: null,
+          relX: null,
+          relY: null,
           speed: Number(speedInput ? speedInput.value : 1.0) || 1.0
         }));
 
