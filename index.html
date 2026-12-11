@@ -4,6 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>MoA — 모두를 위한 실시간 AI 수어 OTT 플랫폼</title>
+  <link rel="stylesheet" href="style.css" />
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
@@ -67,8 +68,8 @@
       </div>
     </section>
 
-    <!-- 콘텐츠 탐색 섹션 -->
-    <section class="container section">
+    <!-- 콘텐츠 탐색 + 좌우 광고 레일 -->
+    <section class="container section" style="position:relative;">
       <div style="display:flex; justify-content:space-between; align-items:center; gap:16px; flex-wrap:wrap; margin-bottom:24px;">
         <div class="filter-bar" style="display:flex; gap:8px; flex-wrap:wrap;">
           <button type="button" class="filter-chip active" data-platform="ALL">전체</button>
@@ -90,7 +91,7 @@
 
       <div class="catalog-grid" id="catalogPageGrid"></div>
 
-      <!-- 하단 멤버십 배너 -->
+      <!-- 하단 스폰서 / 멤버십 배너 -->
       <div class="sponsor-banner" style="margin-top:36px; padding:22px 26px; border-radius:16px; background:var(--bg-surface); border:1px solid var(--border-subtle); display:flex; justify-content:space-between; align-items:center; gap:16px; flex-wrap:wrap;">
         <div style="display:flex; align-items:center; gap:14px;">
           <span style="font-size:11px; font-weight:700; padding:4px 8px; border-radius:6px; background:rgba(255,255,255,0.08); color:var(--text-muted);">AD</span>
