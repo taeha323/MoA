@@ -1,60 +1,69 @@
 /* app.js — MoA 전체 페이지 통합 인터랙션 */
 (function () {
-  const PREFS_KEY = 'moa_pip_prefs_v4';
+  const PREFS_KEY = 'moa_pip_prefs_v5';
   const SUB_KEY = 'moa_pass_subscribed';
   const PROFILE_KEY = 'moa_user_profile_v1';
   const POSTS_KEY = 'moa_community_posts_v2';
   const VOTES_KEY = 'moa_post_votes_v1';
   const YOUTUBE_VIDEO_ID = '3baTA3lOho4';
 
+  /* 4종 실사 AI 수어 아바타 메타데이터 (여성 2명 + 남성 2명) */
   const AVATAR_META = {
     moa: {
       name: '모아',
-      tag: '표준 AI 아바타',
+      tag: '표준형 · 여성',
+      image: 'avatar-moa.jpg',
+      accent: '#818cf8',
       skin: '#f6d2be',
       skinShadow: '#dfa88e',
       hair: '#1e2433',
       hairBack: '#151924',
       hairStyle: 'bob',
-      outfit: '#263868',
-      outfitAccent: '#6366f1',
+      outfit: '#2f3e46',
+      outfitAccent: '#818cf8',
       blush: 'rgba(244, 114, 182, 0.22)'
     },
     seoyeon: {
       name: '서연',
-      tag: '감성 드라마형',
+      tag: '앵커형 · 여성',
+      image: 'avatar-seoyeon.jpg',
+      accent: '#60a5fa',
       skin: '#fae0d2',
       skinShadow: '#e4b39c',
-      hair: '#3b2322',
-      hairBack: '#291716',
-      hairStyle: 'long',
-      outfit: '#9d3b66',
-      outfitAccent: '#f472b6',
-      blush: 'rgba(251, 113, 133, 0.30)'
+      hair: '#1e293b',
+      hairBack: '#0f172a',
+      hairStyle: 'sleek',
+      outfit: '#1e3a5f',
+      outfitAccent: '#60a5fa',
+      blush: 'rgba(251, 113, 133, 0.22)'
     },
     dohyun: {
       name: '도현',
-      tag: '선명 전달형',
+      tag: '선명형 · 남성',
+      image: 'avatar-dohyun.jpg',
+      accent: '#34d399',
       skin: '#ecc2a6',
       skinShadow: '#cf9b7a',
       hair: '#141820',
       hairBack: '#0e1117',
       hairStyle: 'short',
-      outfit: '#145349',
+      outfit: '#1e293b',
       outfitAccent: '#34d399',
       blush: 'rgba(225, 130, 110, 0.14)'
     },
     nova: {
       name: '노바',
-      tag: '고대비 미니멀',
-      skin: '#f3e5dc',
-      skinShadow: '#d4beb2',
-      hair: '#0f172a',
-      hairBack: '#090d16',
-      hairStyle: 'sleek',
-      outfit: '#1e293b',
-      outfitAccent: '#e2e8f0',
-      blush: 'rgba(148, 163, 184, 0.18)'
+      tag: '가이드형 · 남성',
+      image: 'avatar-nova.jpg',
+      accent: '#a78bfa',
+      skin: '#f0cbb2',
+      skinShadow: '#d4a78a',
+      hair: '#181c26',
+      hairBack: '#10131a',
+      hairStyle: 'short',
+      outfit: '#262b36',
+      outfitAccent: '#a78bfa',
+      blush: 'rgba(225, 130, 110, 0.14)'
     }
   };
 
@@ -98,6 +107,119 @@
     }
   }
 
+  /* 실사 캐릭터 가벼운 수어 손동작 & 호흡 애니메이션 CSS 주입 */
+  function injectAvatarMotionStyles() {
+    if (document.getElementById('moaAvatarMotionStyles')) return;
+    const style = document.createElement('style');
+    style.id = 'moaAvatarMotionStyles';
+    style.textContent = `
+      .moa-photo-avatar-stage {
+        position: relative;
+        width: 100%;
+        height: 100%;
+        overflow: hidden;
+        background: radial-gradient(circle at 50% 35%, rgba(130, 138, 148, 0.45), rgba(15, 23, 42, 0.85));
+      }
+      .moa-photo-avatar-img {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        object-position: center 18%;
+        transform-origin: 50% 82%;
+        will-change: transform;
+        display: block;
+      }
+      .moa-photo-avatar-stage.is-signing .moa-photo-avatar-img {
+        animation: moaKslSigningBody calc(2.4s / var(--sign-speed, 1)) ease-in-out infinite;
+      }
+      /* 대사 감정선에 따른 미세 표정/고개 끄덕임 변화 */
+      .moa-photo-avatar-stage.mood-focus .moa-photo-avatar-img {
+        animation-duration: calc(1.9s / var(--sign-speed, 1));
+      }
+      .moa-photo-avatar-stage.mood-emphasis .moa-photo-avatar-img {
+        animation-duration: calc(1.5s / var(--sign-speed, 1));
+      }
+      /* 수어 손동작 강조를 위한 은은한 손끝 모션 웨이브 링 */
+      .moa-ksl-hand-wave {
+        position: absolute;
+        left: 50%;
+        bottom: 18%;
+        width: 68%;
+        height: 36%;
+        transform: translateX(-50%);
+        pointer-events: none;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        padding: 0 10%;
+        box-sizing: border-box;
+      }
+      .moa-hand-pulse {
+        width: 24px;
+        height: 24px;
+        border-radius: 999px;
+        border: 1.5px solid var(--avatar-accent, #818cf8);
+        background: radial-gradient(circle, rgba(255,255,255,0.22) 0%, transparent 70%);
+        opacity: 0;
+      }
+      .moa-photo-avatar-stage.is-signing .moa-hand-pulse.left {
+        animation: moaHandGestureLeft calc(2.4s / var(--sign-speed, 1)) ease-in-out infinite;
+      }
+      .moa-photo-avatar-stage.is-signing .moa-hand-pulse.right {
+        animation: moaHandGestureRight calc(2.4s / var(--sign-speed, 1)) ease-in-out infinite;
+      }
+
+      @keyframes moaKslSigningBody {
+        0% {
+          transform: scale(1.03) translateY(0px) rotate(0deg);
+        }
+        25% {
+          transform: scale(1.055) translateY(-2.5px) rotate(-1.1deg);
+        }
+        50% {
+          transform: scale(1.04) translateY(-1px) rotate(0.4deg);
+        }
+        75% {
+          transform: scale(1.06) translateY(-3px) rotate(1.2deg);
+        }
+        100% {
+          transform: scale(1.03) translateY(0px) rotate(0deg);
+        }
+      }
+
+      @keyframes moaHandGestureLeft {
+        0%, 100% {
+          opacity: 0.15;
+          transform: translate(0px, 2px) scale(0.85);
+        }
+        35% {
+          opacity: 0.72;
+          transform: translate(-5px, -7px) scale(1.18);
+        }
+        70% {
+          opacity: 0.3;
+          transform: translate(3px, -2px) scale(0.95);
+        }
+      }
+
+      @keyframes moaHandGestureRight {
+        0%, 100% {
+          opacity: 0.2;
+          transform: translate(0px, -2px) scale(0.9);
+        }
+        50% {
+          opacity: 0.75;
+          transform: translate(5px, -8px) scale(1.2);
+        }
+        80% {
+          opacity: 0.25;
+          transform: translate(-2px, 1px) scale(0.92);
+        }
+      }
+    `;
+    document.head.appendChild(style);
+  }
+
   /* YouTube 실제 영상 제목 & 유튜버(채널) 이름을 자동 동기화 */
   async function syncYoutubeOEmbedMetadata(onUpdated) {
     const contents = (window.MOA_DATA && Array.isArray(window.MOA_DATA.contents))
@@ -120,91 +242,34 @@
     if (typeof onUpdated === 'function') onUpdated();
   }
 
-  function buildSmoothAvatarSVG(charKey, mood) {
+  /* 이미지 미배치 시 자동 대체되는 백업 벡터 아바타 */
+  function buildFallbackAvatarSVG(charKey, mood) {
     const c = AVATAR_META[charKey] || AVATAR_META.moa;
     const m = mood || 'smile';
 
-    const browLeft = m === 'focus'
-      ? 'M 82 36 Q 87 38 93 37'
-      : m === 'emphasis'
-        ? 'M 82 34 Q 87 31 93 35'
-        : 'M 82 36 Q 87 33.5 93 35.5';
-
-    const browRight = m === 'focus'
-      ? 'M 107 37 Q 113 38 118 36'
-      : m === 'emphasis'
-        ? 'M 107 35 Q 113 31 118 34'
-        : 'M 107 35.5 Q 113 33.5 118 36';
-
     const mouthPath = m === 'emphasis'
       ? '<ellipse cx="100" cy="59.5" rx="4.4" ry="3.2" fill="#9f4a54"/>'
-      : m === 'focus'
-        ? '<path d="M 94.5 59 Q 100 60.2 105.5 59" stroke="#b05c65" stroke-width="2" stroke-linecap="round" fill="none"/>'
-        : '<path d="M 94 58 Q 100 63.2 106 58" stroke="#b45362" stroke-width="2.1" stroke-linecap="round" fill="none"/>';
+      : '<path d="M 94 58 Q 100 63.2 106 58" stroke="#b45362" stroke-width="2.1" stroke-linecap="round" fill="none"/>';
 
-    const hairBackSvg = c.hairStyle === 'long'
-      ? `<path d="M 72 38 C 67 64 69 86 76 94 L 124 94 C 131 86 133 64 128 38 Z" fill="${c.hairBack}"/>`
-      : c.hairStyle === 'bob'
-        ? `<path d="M 74 38 C 71 54 73 67 79 73 L 121 73 C 127 67 129 54 126 38 Z" fill="${c.hairBack}"/>`
-        : '';
-
-    const hairFrontSvg = c.hairStyle === 'short'
-      ? `<path d="M 78 41 C 77 23 88 18 100 18 C 112 18 123 23 122 41 C 119 30 111 28 102 29.5 C 93 31 85 28 78 41 Z" fill="${c.hair}"/>`
-      : c.hairStyle === 'sleek'
-        ? `<path d="M 78 42 C 77 21 89 17 100 17 C 111 17 123 21 122 42 C 117 27 106 25.5 100 25.5 C 94 25.5 83 27 78 42 Z" fill="${c.hair}"/>`
-        : `<path d="M 77 43 C 75 22 88 17 100 17 C 112 17 125 22 123 43 C 120 30 112 27.5 103 30 C 95 32.5 86 29 77 43 Z" fill="${c.hair}"/>`;
+    const hairBackSvg = c.hairStyle === 'bob'
+      ? `<path d="M 74 38 C 71 54 73 67 79 73 L 121 73 C 127 67 129 54 126 38 Z" fill="${c.hairBack}"/>`
+      : '';
 
     return `
       <svg class="human-avatar-svg is-signing" viewBox="0 0 200 156" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-        <defs>
-          <linearGradient id="skinGrad_${charKey}" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stop-color="${c.skin}"/>
-            <stop offset="100%" stop-color="${c.skinShadow}"/>
-          </linearGradient>
-          <linearGradient id="outfitGrad_${charKey}" x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0%" stop-color="${c.outfit}"/>
-            <stop offset="100%" stop-color="#0f172a"/>
-          </linearGradient>
-        </defs>
-
         ${hairBackSvg}
-
-        <g>
-          <path d="M 48 156 C 50 107 64 86 85 83 L 115 83 C 136 86 150 107 152 156 Z" fill="url(#outfitGrad_${charKey})"/>
-          <path d="M 86 83 L 100 105 L 114 83 L 107 82.5 L 100 94 L 93 82.5 Z" fill="${c.outfitAccent}" opacity="0.9"/>
-          <path d="M 92 67 L 92 84 Q 100 90 108 84 L 108 67 Z" fill="url(#skinGrad_${charKey})"/>
-        </g>
-
-        <g class="av-head-group">
-          <path d="M 79 37 C 79 22 121 22 121 37 C 121 54 112 69 100 70 C 88 69 79 54 79 37 Z" fill="url(#skinGrad_${charKey})"/>
-          <ellipse cx="86" cy="51.5" rx="4.6" ry="2.6" fill="${c.blush}"/>
-          <ellipse cx="114" cy="51.5" rx="4.6" ry="2.6" fill="${c.blush}"/>
-
-          <path d="${browLeft}" stroke="${c.hair}" stroke-width="1.9" stroke-linecap="round" fill="none"/>
-          <path d="${browRight}" stroke="${c.hair}" stroke-width="1.9" stroke-linecap="round" fill="none"/>
-
-          <g class="av-eyelids">
-            <circle cx="88.5" cy="44" r="2.7" fill="#1e293b"/>
-            <circle cx="89.4" cy="43.1" r="0.9" fill="#ffffff"/>
-            <circle cx="111.5" cy="44" r="2.7" fill="#1e293b"/>
-            <circle cx="112.4" cy="43.1" r="0.9" fill="#ffffff"/>
-          </g>
-
-          <path d="M 100 45 L 99 52 Q 100 53.2 101.4 52.2" stroke="${c.skinShadow}" stroke-width="1.4" stroke-linecap="round" fill="none"/>
-          ${mouthPath}
-          ${hairFrontSvg}
-        </g>
-
+        <path d="M 48 156 C 50 107 64 86 85 83 L 115 83 C 136 86 150 107 152 156 Z" fill="${c.outfit}"/>
+        <path d="M 92 67 L 92 84 Q 100 90 108 84 L 108 67 Z" fill="${c.skin}"/>
+        <path d="M 79 37 C 79 22 121 22 121 37 C 121 54 112 69 100 70 C 88 69 79 54 79 37 Z" fill="${c.skin}"/>
+        <circle cx="88.5" cy="44" r="2.7" fill="#1e293b"/>
+        <circle cx="111.5" cy="44" r="2.7" fill="#1e293b"/>
+        ${mouthPath}
+        <path d="M 77 43 C 75 22 88 17 100 17 C 112 17 125 22 123 43 C 120 30 112 27.5 103 30 C 95 32.5 86 29 77 43 Z" fill="${c.hair}"/>
         <g class="av-limb-left">
-          <path d="M 65 130 L 65 104 C 65 97 77 97 77 104 L 77 108 C 80 106.5 83 108.5 82 112 C 81 114.5 78.5 115.5 77 116 L 77 130 Z" fill="url(#skinGrad_${charKey})"/>
-          <path d="M 62 122 C 62 118.5 80 118.5 80 122 L 82 162 L 60 162 Z" fill="${c.outfit}"/>
-          <path d="M 62.5 121.5 Q 71 119 79.5 121.5" stroke="${c.outfitAccent}" stroke-width="2.6" stroke-linecap="round" fill="none"/>
+          <path d="M 65 130 L 65 104 C 65 97 77 97 77 104 L 77 130 Z" fill="${c.skin}"/>
         </g>
-
         <g class="av-limb-right">
-          <path d="M 135 127 L 135 101 C 135 94 123 94 123 101 L 123 105 C 120 103.5 117 105.5 118 109 C 119 111.5 121.5 112.5 123 113 L 123 127 Z" fill="url(#skinGrad_${charKey})"/>
-          <path d="M 138 119 C 138 115.5 120 115.5 120 119 L 118 162 L 140 162 Z" fill="${c.outfit}"/>
-          <path d="M 137.5 118.5 Q 129 116 120.5 118.5" stroke="${c.outfitAccent}" stroke-width="2.6" stroke-linecap="round" fill="none"/>
+          <path d="M 135 127 L 135 101 C 135 94 123 94 123 101 L 123 127 Z" fill="${c.skin}"/>
         </g>
       </svg>
     `;
@@ -212,13 +277,39 @@
 
   function applyAvatarCharacterTheme(pipEl, charKey, mood) {
     if (!pipEl) return;
+    injectAvatarMotionStyles();
+
     const key = AVATAR_META[charKey] ? charKey : 'moa';
+    const meta = AVATAR_META[key];
+    const currentMood = mood || 'smile';
+
     pipEl.classList.remove('char-moa', 'char-seoyeon', 'char-dohyun', 'char-nova');
     pipEl.classList.add(`char-${key}`);
+
     const fig = pipEl.querySelector('.avatar-figure') || pipEl.querySelector('.pip-avatar-viewport');
-    if (fig) {
-      fig.innerHTML = buildSmoothAvatarSVG(key, mood || 'smile');
+    if (!fig) return;
+
+    const existingStage = fig.querySelector('.moa-photo-avatar-stage');
+    if (existingStage && existingStage.dataset.char === key) {
+      existingStage.classList.remove('mood-smile', 'mood-focus', 'mood-emphasis');
+      existingStage.classList.add(`mood-${currentMood}`);
+      return;
     }
+
+    fig.innerHTML = `
+      <div class="moa-photo-avatar-stage is-signing mood-${currentMood}" data-char="${key}" style="--avatar-accent:${meta.accent};">
+        <img class="moa-photo-avatar-img" src="${meta.image}" alt="${meta.name} 수어 아바타" />
+        <div class="moa-ksl-hand-wave" aria-hidden="true">
+          <span class="moa-hand-pulse left"></span>
+          <span class="moa-hand-pulse right"></span>
+        </div>
+      </div>
+    `;
+
+    const imgEl = fig.querySelector('.moa-photo-avatar-img');
+    imgEl?.addEventListener('error', () => {
+      fig.innerHTML = buildFallbackAvatarSVG(key, currentMood);
+    });
   }
 
   /* 1. 메인 홈 (index.html) */
@@ -234,6 +325,8 @@
       const avAlpha = (prefs.opacity !== undefined ? prefs.opacity : 95) / 100;
       heroPip.style.setProperty('--pip-bg-alpha', String(bgAlpha));
       heroPip.style.setProperty('--pip-avatar-alpha', String(avAlpha));
+      heroPip.style.overflow = 'hidden';
+      heroPip.style.padding = '0';
       applyAvatarCharacterTheme(heroPip, prefs.character, 'smile');
     }
 
@@ -425,6 +518,9 @@
     if (summaryEl) summaryEl.textContent = item.summary;
 
     const prefs = getPrefs();
+    /* 플레이어 진입 시 아바타가 꺼져 있었다면 기본 ON 상태로 복구 */
+    prefs.enabled = true;
+
     let currentMood = 'smile';
     let suppressNextScreenClick = false;
 
@@ -462,6 +558,7 @@
       pipBox.style.transform = `scale(${prefs.scale / 100})`;
       pipBox.style.setProperty('--pip-avatar-alpha', String((prefs.opacity ?? 95) / 100));
       pipBox.style.setProperty('--pip-bg-alpha', String((prefs.bgOpacity ?? 75) / 100));
+      pipBox.style.setProperty('--sign-speed', String(Number(prefs.speed) || 1.0));
 
       if (forceRebuildAvatar) {
         applyAvatarCharacterTheme(pipBox, prefs.character, currentMood);
@@ -581,6 +678,11 @@
       { time: 2, dialogue: '“원하는 위치로 수어 창을 끌어다 놓고 배경 투명도를 자유롭게 조절하세요.”', gloss: '[수어] 원하다 · 위치 · 수어창 · 이동 · 투명도 · 자유 · 조절' }
     ];
 
+    function setAvatarSigningState(isPlaying) {
+      const stageEl = pipBox?.querySelector('.moa-photo-avatar-stage') || pipBox?.querySelector('.human-avatar-svg');
+      if (stageEl) stageEl.classList.toggle('is-signing', Boolean(isPlaying));
+    }
+
     function updateCueByTime(cur, dur) {
       if (seekBar) seekBar.value = String((cur / dur) * 100);
       if (timeText) timeText.textContent = `${formatSec(cur)} / ${formatSec(dur)}`;
@@ -632,6 +734,7 @@
         usingSimTimer = true;
         videoEl.style.display = 'none';
         if (playPauseBtn) playPauseBtn.textContent = '❚❚ 일시정지';
+        setAvatarSigningState(true);
         setInterval(() => {
           if (!simPlaying) return;
           simTime += 0.25 * (Number(prefs.speed) || 1.0);
@@ -651,6 +754,7 @@
         if (playPromise && typeof playPromise.then === 'function') {
           playPromise.then(() => {
             if (playPauseBtn) playPauseBtn.textContent = '❚❚ 일시정지';
+            setAvatarSigningState(true);
           }).catch(() => {
             if (playPauseBtn) playPauseBtn.textContent = '▶ 재생';
           });
@@ -674,15 +778,18 @@
         if (usingSimTimer) {
           simPlaying = !simPlaying;
           if (playPauseBtn) playPauseBtn.textContent = simPlaying ? '❚❚ 일시정지' : '▶ 재생';
+          setAvatarSigningState(simPlaying);
           return;
         }
         if (videoEl.paused) {
           videoEl.play().then(() => {
             if (playPauseBtn) playPauseBtn.textContent = '❚❚ 일시정지';
+            setAvatarSigningState(true);
           }).catch(startSimFallback);
         } else {
           videoEl.pause();
           if (playPauseBtn) playPauseBtn.textContent = '▶ 재생';
+          setAvatarSigningState(false);
         }
       };
 
@@ -764,6 +871,8 @@
 
       pipBox.style.setProperty('--pip-avatar-alpha', String((prefs.opacity ?? 95) / 100));
       pipBox.style.setProperty('--pip-bg-alpha', String((prefs.bgOpacity ?? 75) / 100));
+      pipBox.style.setProperty('--sign-speed', String(Number(prefs.speed) || 1.0));
+      pipBox.style.overflow = 'hidden';
       pipBox.classList.toggle('is-hidden', !prefs.enabled);
 
       if (prefs.position === 'custom' && typeof prefs.customX === 'number' && typeof prefs.customY === 'number') {
@@ -834,12 +943,12 @@
           },
           events: {
             onStateChange: (event) => {
-              const svg = pipBox.querySelector('.human-avatar-svg');
+              const stageEl = pipBox.querySelector('.moa-photo-avatar-stage') || pipBox.querySelector('.human-avatar-svg');
               if (event.data === YT.PlayerState.PLAYING) {
-                if (svg) svg.classList.add('is-signing');
+                if (stageEl) stageEl.classList.add('is-signing');
                 startCueSync();
               } else {
-                if (svg) svg.classList.remove('is-signing');
+                if (stageEl) stageEl.classList.remove('is-signing');
                 stopCueSync();
               }
             }
@@ -1048,7 +1157,7 @@
           btn.textContent = '✓ 현재 MoA Pass 이용 중';
           btn.href = 'index.html';
         }
-        if (msg) msg.textContent = '광고 제거 및 4종 수어 아바타 커스텀 혜택이 활성화되어 있습니다.';
+        if (msg) msg.textContent = '팝업 광고 차단 및 4종 수어 아바타 커스텀 혜택이 활성화되어 있습니다.';
         if (cancelBtn) cancelBtn.style.display = 'inline-block';
       } else {
         if (btn) {
@@ -1098,7 +1207,7 @@
     });
   }
 
-  /* 4. 커뮤니티 (community.html — 추천/비추천 토글 취소 + 내 글 수정·삭제) */
+  /* 4. 커뮤니티 (community.html) */
   function initCommunity() {
     const root = document.getElementById('communityPageRoot');
     if (!root) return;
@@ -1215,7 +1324,6 @@
         `;
       }).join('');
 
-      // 추천 / 비추천 토글 (같은 버튼 다시 누르면 취소, 반대 버튼 누르면 전환)
       listEl.querySelectorAll('.vote-btn[data-post-id]').forEach((btn) => {
         btn.addEventListener('click', () => {
           const pid = Number(btn.getAttribute('data-post-id'));
@@ -1246,7 +1354,6 @@
         });
       });
 
-      // 내 게시물 수정 시작
       listEl.querySelectorAll('[data-edit-id]').forEach((btn) => {
         btn.addEventListener('click', () => {
           editingPostId = Number(btn.getAttribute('data-edit-id'));
@@ -1254,7 +1361,6 @@
         });
       });
 
-      // 내 게시물 수정 취소
       listEl.querySelectorAll('[data-cancel-edit]').forEach((btn) => {
         btn.addEventListener('click', () => {
           editingPostId = null;
@@ -1262,7 +1368,6 @@
         });
       });
 
-      // 내 게시물 수정 저장
       listEl.querySelectorAll('[data-save-edit]').forEach((btn) => {
         btn.addEventListener('click', () => {
           const pid = Number(btn.getAttribute('data-save-edit'));
@@ -1283,7 +1388,6 @@
         });
       });
 
-      // 내 게시물 삭제
       listEl.querySelectorAll('[data-delete-id]').forEach((btn) => {
         btn.addEventListener('click', () => {
           const pid = Number(btn.getAttribute('data-delete-id'));
@@ -1342,7 +1446,7 @@
     const badge = document.getElementById('profilePlanBadge');
     if (badge) {
       badge.textContent = isSubscribed()
-        ? 'MoA Pass 구독 중 (월 3,990원 · 광고 제거 활성화)'
+        ? 'MoA Pass 구독 중 (월 3,990원 · 팝업 광고 차단 활성화)'
         : 'Basic 무료 플랜 이용 중';
     }
 
@@ -1408,6 +1512,7 @@
     initProfile();
   });
 })();
+
 /* === MoA 간헐적 팝업 광고 & MoA Pass 구독 시 광고 차단 엔진 === */
 (function initMoaPopupAds() {
   const SUB_KEY = 'moa_pass_subscribed';
