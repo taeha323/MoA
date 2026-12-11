@@ -1,4 +1,4 @@
-/* app.js — MoA 전체 페이지 통합 인터랙션 (실사 아바타 자동 배경 투명화 포함) */
+/* app.js — MoA 전체 페이지 통합 인터랙션 (외곽 그라데이션 누끼 & PIP 메뉴 복구) */
 (function () {
   const PREFS_KEY = 'moa_pip_prefs_v5';
   const SUB_KEY = 'moa_pass_subscribed';
@@ -68,7 +68,7 @@
     speed: 1.0
   };
 
-  /* JPG 스튜디오 회색 배경 자동 투명화 캐시 */
+  /* 외곽 그라데이션 추적 누끼 캐시 */
   const KEYED_IMAGE_CACHE = {};
 
   function getTransparentCutoutUrl(src) {
@@ -80,7 +80,7 @@
       img.crossOrigin = 'anonymous';
       img.onload = () => {
         try {
-          const maxDim = 512;
+          const maxDim = 480;
           const ratio = Math.min(1, maxDim / Math.max(img.width, img.height));
           const w = Math.max(1, Math.round(img.width * ratio));
           const h = Math.max(1, Math.round(img.height * ratio));
@@ -93,45 +93,110 @@
 
           const imageData = ctx.getImageData(0, 0, w, h);
           const data = imageData.data;
+          const total = w * h;
 
-          /* 좌상단·우상단 모서리 픽셀에서 스튜디오 배경색 추출 */
-          const corners = [
-            0,
-            (w - 1) * 4,
-            (Math.floor(h * 0.15) * w) * 4,
-            (Math.floor(h * 0.15) * w + (w - 1)) * 4
-          ];
-          let bgR = 0, bgG = 0, bgB = 0;
-          corners.forEach((idx) => {
-            bgR += data[idx];
-            bgG += data[idx + 1];
-            bgB += data[idx + 2];
-          });
-          bgR /= corners.length;
-          bgG /= corners.length;
-          bgB /= corners.length;
+          /* 0: 미방문, 1: 배경 확정 */
+          const mask = new Uint8Array(total);
+          const queue = new Int32Array(total);
+          let head = 0;
+          let tail = 0;
 
-          /* 저채도 스튜디오 회색 배경 픽셀을 부드럽게 투명 처리 */
-          const innerTol = 26;
-          const outerTol = 46;
-
-          for (let i = 0; i < data.length; i += 4) {
-            const r = data[i];
-            const g = data[i + 1];
-            const b = data[i + 2];
-
+          function isLowChroma(idx4) {
+            const r = data[idx4];
+            const g = data[idx4 + 1];
+            const b = data[idx4 + 2];
             const maxC = Math.max(r, g, b);
             const minC = Math.min(r, g, b);
-            const chroma = maxC - minC;
+            return (maxC - minC) <= 28;
+          }
 
-            const dist = Math.hypot(r - bgR, g - bgG, b - bgB);
-            const effectiveDist = dist + chroma * 1.15;
+          function enqueue(x, y) {
+            if (x < 0 || x >= w || y < 0 || y >= h) return;
+            const pos = y * w + x;
+            if (mask[pos] !== 0) return;
+            const idx4 = pos * 4;
+            if (!isLowChroma(idx4)) return;
+            mask[pos] = 1;
+            queue[tail++] = pos;
+          }
 
-            if (effectiveDist <= innerTol) {
-              data[i + 3] = 0;
-            } else if (effectiveDist < outerTol) {
-              const alphaFactor = (effectiveDist - innerTol) / (outerTol - innerTol);
-              data[i + 3] = Math.round(data[i + 3] * alphaFactor * alphaFactor);
+          /* 상단 및 좌·우 외곽 테두리(하단 88%까지)를 시작점으로 시드 등록 */
+          const sideLimit = Math.floor(h * 0.88);
+          for (let x = 0; x < w; x++) {
+            enqueue(x, 0);
+            enqueue(x, 1);
+          }
+          for (let y = 0; y < sideLimit; y++) {
+            enqueue(0, y);
+            enqueue(1, y);
+            enqueue(w - 1, y);
+            enqueue(w - 2, y);
+          }
+
+          /* 인접 픽셀 간 색상 차이가 작으면 그라데이션 배경으로 간주하고 확장 */
+          while (head < tail) {
+            const pos = queue[head++];
+            const x = pos % w;
+            const y = (pos - x) / w;
+            const idx4 = pos * 4;
+            const r = data[idx4];
+            const g = data[idx4 + 1];
+            const b = data[idx4 + 2];
+
+            const neighbors = [
+              [x - 1, y],
+              [x + 1, y],
+              [x, y - 1],
+              [x, y + 1]
+            ];
+
+            for (let k = 0; k < 4; k++) {
+              const nx = neighbors[k][0];
+              const ny = neighbors[k][1];
+              if (nx < 0 || nx >= w || ny < 0 || ny >= h) continue;
+              const nPos = ny * w + nx;
+              if (mask[nPos] !== 0) continue;
+
+              const nIdx4 = nPos * 4;
+              const nr = data[nIdx4];
+              const ng = data[nIdx4 + 1];
+              const nb = data[nIdx4 + 2];
+
+              const maxC = Math.max(nr, ng, nb);
+              const minC = Math.min(nr, ng, nb);
+              if (maxC - minC > 30) continue;
+
+              const stepDiff = Math.abs(nr - r) + Math.abs(ng - g) + Math.abs(nb - b);
+              if (stepDiff <= 22) {
+                mask[nPos] = 1;
+                queue[tail++] = nPos;
+              }
+            }
+          }
+
+          /* 마스크 적용 + 경계면 2px 안티앨리어싱 페더링 */
+          for (let y = 0; y < h; y++) {
+            for (let x = 0; x < w; x++) {
+              const pos = y * w + x;
+              const idx4 = pos * 4;
+              if (mask[pos] === 1) {
+                data[idx4 + 3] = 0;
+              } else {
+                let bgNeighbors = 0;
+                for (let dy = -1; dy <= 1; dy++) {
+                  for (let dx = -1; dx <= 1; dx++) {
+                    const nx = x + dx;
+                    const ny = y + dy;
+                    if (nx >= 0 && nx < w && ny >= 0 && ny < h) {
+                      if (mask[ny * w + nx] === 1) bgNeighbors++;
+                    }
+                  }
+                }
+                if (bgNeighbors > 0) {
+                  const keepRatio = Math.max(0.15, 1 - bgNeighbors * 0.14);
+                  data[idx4 + 3] = Math.round(data[idx4 + 3] * keepRatio);
+                }
+              }
             }
           }
 
@@ -175,22 +240,33 @@
     }
   }
 
-  /* 실사 캐릭터 가벼운 수어 손동작 & 투명 배경 분리 CSS 주입 */
+  /* 실사 캐릭터 수어 모션 + 투명 배경 분리 + PIP 햄버거 메뉴 레이어 보호 CSS */
   function injectAvatarMotionStyles() {
     if (document.getElementById('moaAvatarMotionStyles')) return;
     const style = document.createElement('style');
     style.id = 'moaAvatarMotionStyles';
     style.textContent = `
-      /* 배경 박스 불투명도와 아바타 불투명도를 완전히 분리 */
+      /* 배경 박스 불투명도와 아바타 불투명도 분리 */
       #liveDemoPip.pip-widget,
       #pipWidget.pip-widget,
       .hero-preview .pip-widget {
         background: rgba(15, 23, 42, var(--pip-bg-alpha, 0.75)) !important;
         transition: background-color 0.12s ease, border-color 0.12s ease, box-shadow 0.12s ease;
       }
+      /* 유튜브 PIP는 설정 팝오버가 바깥에 펼쳐지므로 overflow: visible 유지 */
+      #pipWidget.pip-widget {
+        overflow: visible !important;
+      }
+      #pipWidget .pip-hover-toolbar {
+        z-index: 30 !important;
+        pointer-events: auto !important;
+      }
+      #pipWidget .pip-popover {
+        z-index: 40 !important;
+      }
       #liveDemoPip.pip-widget.bg-transparent,
       #pipWidget.pip-widget.bg-transparent {
-        border-color: rgba(255, 255, 255, 0.06) !important;
+        border-color: rgba(255, 255, 255, 0.08) !important;
         box-shadow: none !important;
         backdrop-filter: none !important;
       }
@@ -199,6 +275,16 @@
       .hero-preview .avatar-figure {
         opacity: var(--pip-avatar-alpha, 0.95) !important;
         background: transparent !important;
+        border-radius: inherit;
+        overflow: hidden;
+      }
+      #pipWidget .pip-avatar-viewport {
+        position: absolute !important;
+        inset: 0 !important;
+        width: 100% !important;
+        height: 100% !important;
+        z-index: 1;
+        pointer-events: none;
       }
       .moa-photo-avatar-stage {
         position: relative;
@@ -206,13 +292,15 @@
         height: 100%;
         overflow: hidden;
         background: transparent !important;
+        -webkit-mask-image: linear-gradient(to bottom, #000 84%, transparent 100%);
+        mask-image: linear-gradient(to bottom, #000 84%, transparent 100%);
       }
       .moa-photo-avatar-img {
         width: 100%;
         height: 100%;
         object-fit: cover;
-        object-position: center 16%;
-        transform-origin: 50% 85%;
+        object-position: center 14%;
+        transform-origin: 50% 90%;
         will-change: transform;
         display: block;
         filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.35));
@@ -225,34 +313,6 @@
       }
       .moa-photo-avatar-stage.mood-emphasis .moa-photo-avatar-img {
         animation-duration: calc(1.5s / var(--sign-speed, 1));
-      }
-      .moa-ksl-hand-wave {
-        position: absolute;
-        left: 50%;
-        bottom: 18%;
-        width: 68%;
-        height: 36%;
-        transform: translateX(-50%);
-        pointer-events: none;
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
-        padding: 0 10%;
-        box-sizing: border-box;
-      }
-      .moa-hand-pulse {
-        width: 24px;
-        height: 24px;
-        border-radius: 999px;
-        border: 1.5px solid var(--avatar-accent, #818cf8);
-        background: radial-gradient(circle, rgba(255,255,255,0.22) 0%, transparent 70%);
-        opacity: 0;
-      }
-      .moa-photo-avatar-stage.is-signing .moa-hand-pulse.left {
-        animation: moaHandGestureLeft calc(2.4s / var(--sign-speed, 1)) ease-in-out infinite;
-      }
-      .moa-photo-avatar-stage.is-signing .moa-hand-pulse.right {
-        animation: moaHandGestureRight calc(2.4s / var(--sign-speed, 1)) ease-in-out infinite;
       }
 
       @keyframes moaKslSigningBody {
@@ -270,36 +330,6 @@
         }
         100% {
           transform: scale(1.04) translateY(0px) rotate(0deg);
-        }
-      }
-
-      @keyframes moaHandGestureLeft {
-        0%, 100% {
-          opacity: 0.15;
-          transform: translate(0px, 2px) scale(0.85);
-        }
-        35% {
-          opacity: 0.72;
-          transform: translate(-5px, -7px) scale(1.18);
-        }
-        70% {
-          opacity: 0.3;
-          transform: translate(3px, -2px) scale(0.95);
-        }
-      }
-
-      @keyframes moaHandGestureRight {
-        0%, 100% {
-          opacity: 0.2;
-          transform: translate(0px, -2px) scale(0.9);
-        }
-        50% {
-          opacity: 0.75;
-          transform: translate(5px, -8px) scale(1.2);
-        }
-        80% {
-          opacity: 0.25;
-          transform: translate(-2px, 1px) scale(0.92);
         }
       }
     `;
@@ -385,10 +415,6 @@
     fig.innerHTML = `
       <div class="moa-photo-avatar-stage is-signing mood-${currentMood}" data-char="${key}" style="--avatar-accent:${meta.accent};">
         <img class="moa-photo-avatar-img" src="${meta.image}" alt="${meta.name} 수어 아바타" />
-        <div class="moa-ksl-hand-wave" aria-hidden="true">
-          <span class="moa-hand-pulse left"></span>
-          <span class="moa-hand-pulse right"></span>
-        </div>
       </div>
     `;
 
@@ -970,7 +996,7 @@
       pipBox.style.setProperty('--pip-avatar-alpha', String(avAlpha));
       pipBox.style.setProperty('--pip-bg-alpha', String(bgAlpha));
       pipBox.style.setProperty('--sign-speed', String(Number(prefs.speed) || 1.0));
-      pipBox.style.overflow = 'hidden';
+      pipBox.style.overflow = 'visible';
       pipBox.classList.toggle('is-hidden', !prefs.enabled);
       pipBox.classList.toggle('bg-transparent', bgAlpha <= 0.05);
 
