@@ -16,7 +16,9 @@ window.MOA_DATA = {
     },
     {
       id: 7,
-      title: '웰메이드 추리 스릴러 영화 리뷰',
+      youtubeId: '3baTA3lOho4',
+      title: '글로벌 TOP10 🔥 "연쇄살인사건" 용의자가 경찰이라는 소재 + 미친 캐스팅으로 공개와 동시에 "웰메이드"라는 평가...',
+      channelName: 'YouTube 크리에이터',
       platform: 'YouTube',
       genre: '영화 리뷰 · 스릴러',
       year: 2026,
@@ -25,7 +27,7 @@ window.MOA_DATA = {
       demoUrl: 'youtube.html',
       officialUrl: 'youtube.html',
       poster: 'https://img.youtube.com/vi/3baTA3lOho4/maxresdefault.jpg',
-      summary: '연쇄살인사건 용의자가 경찰이라는 파격적 소재와 캐스팅으로 화제가 된 웰메이드 스릴러 리뷰. 실제 유튜브 재생 위에 KSL 수어 PIP가 오버레이됩니다.'
+      summary: ''
     },
     {
       id: 2,
