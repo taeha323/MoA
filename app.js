@@ -1,4 +1,4 @@
-/* app.js — MoA 전체 페이지 통합 인터랙션 (투명 PNG 아바타 & 설정창 위치·크기 완전 고정) */
+/* app.js — MoA 전체 페이지 통합 인터랙션 (PIP 좌측하단 확장 & 우측 부착형 고정 설정창) */
 (function () {
   const PREFS_KEY = 'moa_pip_prefs_v5';
   const SUB_KEY = 'moa_pass_subscribed';
@@ -95,7 +95,7 @@
     }
   }
 
-  /* 투명 PNG 아바타 모션 + 상단 짙은 바 제거 + 독립 고정 설정창 CSS */
+  /* 투명 PNG 아바타 모션 + 좌측하단 확장 + 우측 부착형 설정창 CSS */
   function injectAvatarMotionStyles() {
     if (document.getElementById('moaAvatarMotionStyles')) return;
     const style = document.createElement('style');
@@ -108,10 +108,15 @@
         background: rgba(15, 23, 42, var(--pip-bg-alpha, 0.75)) !important;
         transition: background-color 0.12s ease, border-color 0.12s ease, box-shadow 0.12s ease;
       }
+
+      /* 우측 상단을 기준점으로 고정 -> 크기를 키우면 좌측 하단으로만 확장 */
       #pipWidget.pip-widget {
         overflow: visible !important;
-        z-index: 25 !important;
+        z-index: 30 !important;
+        transform-origin: top right !important;
+        transform: scale(var(--pip-scale, 1)) !important;
       }
+
       #liveDemoPip.pip-widget.bg-transparent,
       #pipWidget.pip-widget.bg-transparent {
         border-color: rgba(255, 255, 255, 0.08) !important;
@@ -119,7 +124,7 @@
         backdrop-filter: none !important;
       }
 
-      /* 상단 짙은 바 제거: 아바타 얼굴을 가리지 않도록 툴바 배경 완전 투명화 */
+      /* 상단 짙은 바 제거 */
       #pipWidget .pip-hover-toolbar {
         background: transparent !important;
         backdrop-filter: none !important;
@@ -127,7 +132,7 @@
         border: none !important;
         box-shadow: none !important;
         padding: 8px 10px !important;
-        z-index: 30 !important;
+        z-index: 35 !important;
         pointer-events: auto !important;
       }
       #pipWidget .pip-hover-toolbar .pip-badge,
@@ -138,19 +143,22 @@
         box-shadow: 0 2px 6px rgba(0, 0, 0, 0.3) !important;
       }
 
-      /* 설정창을 비디오 스테이지(#ottStage) 직속 고정 레이어로 분리해 크기·위치 고정 */
-      #ottStage > #pipPopover.pip-popover,
-      #pipPopover.pip-popover {
+      /* 설정창을 PIP 오른쪽에 직접 부착 + 역비율 스케일로 크기·위치 고정 */
+      #pipWidget > #pipPopover.pip-popover,
+      #pipWidget .pip-popover {
         position: absolute !important;
+        top: 0 !important;
+        left: calc(100% + 12px) !important;
         right: auto !important;
         bottom: auto !important;
-        z-index: 60 !important;
-        width: 260px !important;
+        z-index: 50 !important;
+        width: 256px !important;
         height: auto !important;
         min-height: fit-content !important;
         max-height: none !important;
         overflow: visible !important;
-        transform: none !important;
+        transform-origin: top left !important;
+        transform: scale(calc(1 / var(--pip-scale, 1))) !important;
         background: rgba(13, 18, 30, 0.96) !important;
         border: 1px solid rgba(129, 140, 248, 0.35) !important;
         border-radius: 16px !important;
@@ -158,10 +166,19 @@
         padding: 16px !important;
         box-sizing: border-box !important;
       }
-      #ottStage > #pipPopover.pip-popover:not(.is-open) {
+
+      /* 잠금 상태 등에서 오른쪽 공간이 전혀 없을 때만 왼쪽으로 반전 */
+      #pipWidget.popover-flip-left > #pipPopover.pip-popover,
+      #pipWidget.popover-flip-left .pip-popover {
+        left: auto !important;
+        right: calc(100% + 12px) !important;
+        transform-origin: top right !important;
+      }
+
+      #pipWidget .pip-popover:not(.is-open) {
         display: none !important;
       }
-      #ottStage > #pipPopover.pip-popover.is-open {
+      #pipWidget .pip-popover.is-open {
         display: block !important;
       }
 
@@ -833,9 +850,9 @@
     const popover = document.getElementById('pipPopover');
     if (!stage || !pipBox) return;
 
-    /* 설정창을 PIP 박스 밖(#ottStage 직속)으로 분리하여 PIP 크기 변경 시 밀림/변형 방지 */
-    if (popover && popover.parentElement !== stage) {
-      stage.appendChild(popover);
+    /* 설정창을 PIP 박스 내부 자식으로 유지해 드래그 시 함께 이동하도록 보장 */
+    if (popover && popover.parentElement !== pipBox) {
+      pipBox.appendChild(popover);
     }
 
     syncYoutubeOEmbedMetadata(() => {
@@ -872,26 +889,12 @@
       }
     ];
 
-    /* 햄버거 메뉴를 열 때의 PIP 위치 기준으로 설정창 좌표를 1회 고정 배치 */
-    function positionPopoverOnce() {
-      if (!popover) return;
+    /* 오른쪽 부착 설정창 공간 확인 (잠금 상태에서 우측 여백이 없을 때만 좌측 반전) */
+    function updatePopoverSide() {
       const stageRect = stage.getBoundingClientRect();
       const pipRect = pipBox.getBoundingClientRect();
-      const popWidth = 260;
-      const gap = 12;
-
-      let left = (pipRect.left - stageRect.left) - popWidth - gap;
-      if (left < 12) {
-        left = (pipRect.right - stageRect.left) + gap;
-      }
-      left = Math.max(12, Math.min(left, stageRect.width - popWidth - 12));
-
-      let top = pipRect.top - stageRect.top;
-      const maxTop = Math.max(12, stageRect.height - (popover.offsetHeight || 420) - 12);
-      top = Math.max(12, Math.min(top, maxTop));
-
-      popover.style.left = `${Math.round(left)}px`;
-      popover.style.top = `${Math.round(top)}px`;
+      const spaceRight = stageRect.right - pipRect.right;
+      pipBox.classList.toggle('popover-flip-left', Boolean(prefs.locked) && spaceRight < 276);
     }
 
     function applyPipStyles(forceRebuildAvatar) {
@@ -960,6 +963,8 @@
       if (ytPlayer && typeof ytPlayer.setPlaybackRate === 'function') {
         try { ytPlayer.setPlaybackRate(Number(prefs.speed) || 1.0); } catch (e) {}
       }
+
+      updatePopoverSide();
     }
 
     if (document.getElementById('ytPlayer')) {
@@ -1064,8 +1069,8 @@
     let dragging = false;
     let startX = 0;
     let startY = 0;
-    let originLeft = 0;
-    let originTop = 0;
+    let originCssLeft = 0;
+    let originCssTop = 0;
 
     pipBox.addEventListener('pointerdown', (e) => {
       if (prefs.locked) return;
@@ -1073,10 +1078,12 @@
 
       dragging = true;
       pipBox.setPointerCapture(e.pointerId);
+
+      /* transform-origin: top right 기준 실제 CSS left/top 계산 */
       const stageRect = stage.getBoundingClientRect();
       const pipRect = pipBox.getBoundingClientRect();
-      originLeft = pipRect.left - stageRect.left;
-      originTop = pipRect.top - stageRect.top;
+      originCssLeft = (pipRect.right - stageRect.left) - pipBox.offsetWidth;
+      originCssTop = pipRect.top - stageRect.top;
       startX = e.clientX;
       startY = e.clientY;
     });
@@ -1084,12 +1091,18 @@
     pipBox.addEventListener('pointermove', (e) => {
       if (!dragging) return;
       const stageRect = stage.getBoundingClientRect();
-      const maxLeft = Math.max(0, stageRect.width - pipBox.offsetWidth);
-      const maxTop = Math.max(0, stageRect.height - pipBox.offsetHeight);
+      const scaleRatio = (prefs.scale || 100) / 100;
+      const scaledW = pipBox.offsetWidth * scaleRatio;
+      const scaledH = pipBox.offsetHeight * scaleRatio;
+
+      const minCssLeft = scaledW - pipBox.offsetWidth;
+      const maxCssLeft = stageRect.width - pipBox.offsetWidth;
+      const minCssTop = 0;
+      const maxCssTop = Math.max(0, stageRect.height - scaledH);
 
       prefs.position = 'custom';
-      prefs.customX = Math.round(Math.min(Math.max(0, originLeft + (e.clientX - startX)), maxLeft));
-      prefs.customY = Math.round(Math.min(Math.max(0, originTop + (e.clientY - startY)), maxTop));
+      prefs.customX = Math.round(Math.min(Math.max(minCssLeft, originCssLeft + (e.clientX - startX)), maxCssLeft));
+      prefs.customY = Math.round(Math.min(Math.max(minCssTop, originCssTop + (e.clientY - startY)), maxCssTop));
       applyPipStyles(false);
     });
 
@@ -1110,9 +1123,27 @@
       const isOpen = popover.classList.toggle('is-open');
       pipBox.classList.toggle('menu-open', isOpen);
       popover.setAttribute('aria-hidden', String(!isOpen));
-      if (isOpen) {
-        positionPopoverOnce();
+
+      /* 설정창을 열 때 오른쪽 공간이 부족하면 PIP를 왼쪽으로 자동 이동시켜 우측 부착 공간 확보 */
+      if (isOpen && !prefs.locked) {
+        const stageRect = stage.getBoundingClientRect();
+        const pipRect = pipBox.getBoundingClientRect();
+        const spaceRight = stageRect.right - pipRect.right;
+        const neededRight = 276;
+
+        if (spaceRight < neededRight) {
+          const shiftLeft = neededRight - spaceRight;
+          const currentCssLeft = (pipRect.right - stageRect.left) - pipBox.offsetWidth;
+          const scaleRatio = (prefs.scale || 100) / 100;
+          const minCssLeft = (pipBox.offsetWidth * scaleRatio) - pipBox.offsetWidth;
+
+          prefs.position = 'custom';
+          prefs.customX = Math.round(Math.max(minCssLeft, currentCssLeft - shiftLeft));
+          prefs.customY = Math.round(pipRect.top - stageRect.top);
+          applyPipStyles(false);
+        }
       }
+      updatePopoverSide();
     });
 
     btnClosePopover?.addEventListener('click', () => {
@@ -1169,6 +1200,7 @@
 
     document.getElementById('chkLockPosition')?.addEventListener('change', (e) => {
       prefs.locked = e.target.checked;
+      updatePopoverSide();
       savePrefs(prefs);
     });
 
