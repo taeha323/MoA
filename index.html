@@ -3,14 +3,12 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>MoA — 모든 이야기가 손끝으로 모이는 곳</title>
-  <link rel="stylesheet" href="style.css?v=20261127" />
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <title>MoA — 모두를 위한 실시간 AI 수어 OTT 플랫폼</title>
+  <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
-  <!-- 상단 내비게이션 -->
   <header class="site-header">
-    <div class="header-inner">
+    <div class="container header-inner">
       <a href="index.html" class="logo" aria-label="MoA 홈">
         <svg width="28" height="20" viewBox="0 0 28 20" fill="none" xmlns="http://www.w3.org/2000/svg">
           <defs>
@@ -40,161 +38,75 @@
   </header>
 
   <main>
-    <!-- 자동 롤링 OTT 히어로 배너 -->
+    <!-- 히어로 배너 -->
     <section class="ott-hero" id="ottHeroSection">
-      <div class="ott-hero-bg" id="heroBg" style="background-image:url('https://images.unsplash.com/photo-1517604931442-7e0c8ed2963c?auto=format&fit=crop&w=1400&q=85');"></div>
-      <div class="ott-hero-overlay"></div>
+      <div class="hero-bg" id="heroBg"></div>
+      <div class="hero-overlay"></div>
 
-      <div class="container ott-hero-inner">
-        <div class="ott-hero-content">
-          <div class="ott-hero-meta">
-            <span class="platform-chip" id="heroPlatform">모아</span>
-            <span class="genre-chip" id="heroGenre">MoA 오리지널 · 실시간 수어 시연 · 2026</span>
+      <div class="container hero-inner">
+        <div class="hero-copy">
+          <div class="hero-badges">
+            <span class="ott-pill" id="heroPlatform">모아</span>
+            <span class="hero-genre" id="heroGenre">미스터리 · 스릴러 · 2026</span>
           </div>
-          <h1 class="ott-hero-title" id="heroTitle">모아 (MoA) — 배리어프리 시네마 시연작</h1>
-          <p class="ott-hero-desc" id="heroDesc">공식 OTT 스트리밍 위에 실시간 AI 수어 아바타를 PIP로 동기화하는 MoA 핵심 시연 영상입니다.</p>
-
-          <div class="ott-hero-actions">
-            <a href="player.html?id=1" class="btn btn-secondary" id="heroWatchBtn">바로가기</a>
-            <a href="#catalogSection" class="btn btn-secondary">전체 작품 보기</a>
+          <h1 id="heroTitle">미드나잇 아카이브: 침묵의 기록</h1>
+          <p id="heroDesc">사라진 음성 기록 속 숨겨진 단서를 추적하는 기록보관소 큐레이터의 이야기. 실시간 AI 수어 통역 PIP 시연 지원작입니다.</p>
+          <div class="hero-actions">
+            <a href="player.html?id=1" class="btn btn-primary" id="heroWatchBtn">바로가기</a>
+            <a href="about.html" class="btn btn-secondary">서비스 작동 원리</a>
           </div>
-
-          <div class="hero-dots" id="heroDots" aria-label="추천 배너 선택"></div>
+          <div class="hero-dots" id="heroDots"></div>
         </div>
 
-        <!-- 우측 실시간 수어 아바타 PIP 미리보기 (문구 없이 아바타만 표시) -->
-        <aside class="pip-widget char-moa" aria-label="실시간 AI 수어 아바타 미리보기">
-          <div class="avatar-figure"></div>
-        </aside>
+        <div class="hero-pip-preview">
+          <div class="pip-widget pos-bottom-right" style="position:relative; right:auto; bottom:auto;">
+            <div class="pip-badge">KSL AI</div>
+            <div class="avatar-figure"></div>
+          </div>
+        </div>
       </div>
     </section>
 
-    <!-- 좌우 양쪽 풀블리드 광고 배너 + 중앙 수어 지원 콘텐츠 카탈로그 -->
-    <section class="section" id="catalogSection">
-      <div class="catalog-with-ads">
-        <!-- 좌측 풀블리드 포스터 광고 배너 -->
-        <aside class="side-ad-rail" aria-label="좌측 제휴 광고">
-          <div class="side-ad-poster">
-            <div
-              class="side-ad-bg"
-              style="background-image: url('https://images.unsplash.com/photo-1478720568477-152d9b164e26?auto=format&fit=crop&w=700&q=85');"
-            ></div>
-            <span class="ad-badge">AD · PARTNER</span>
-            <div class="side-ad-bottom">
-              <span class="side-ad-eyebrow">BARRIER-FREE 2026</span>
-              <h4 class="side-ad-title">배리어프리 영화제<br/>온라인 기획전</h4>
-              <p class="side-ad-desc">수어·자막으로 함께 보는 모두의 상영관</p>
-              <a href="about.html" class="btn btn-secondary btn-sm" style="width:100%;">기획전 보기</a>
-            </div>
-          </div>
-        </aside>
-
-        <!-- 중앙 메인 콘텐츠 카탈로그 -->
-        <div>
-          <div class="showcase-toolbar">
-            <div class="filter-group" role="tablist" aria-label="OTT 플랫폼 필터">
-              <button type="button" class="filter-chip active" data-platform="ALL">전체</button>
-              <button type="button" class="filter-chip" data-platform="Netflix">Netflix</button>
-              <button type="button" class="filter-chip" data-platform="TVING">TVING</button>
-              <button type="button" class="filter-chip" data-platform="Wavve">Wavve</button>
-              <button type="button" class="filter-chip" data-platform="Disney+">Disney+</button>
-              <button type="button" class="filter-chip" data-platform="모아">모아</button>
-            </div>
-            <input
-              type="search"
-              id="catalogSearchInput"
-              class="search-box"
-              placeholder="작품명 또는 장르 검색..."
-              aria-label="작품 검색"
-            />
-          </div>
-
-          <div class="poster-grid" id="catalogPageGrid"></div>
-
-          <!-- 하단 가로 네이티브 광고 배너 -->
-          <div class="sponsor-banner">
-            <div class="sponsor-left">
-              <span class="ad-badge">AD</span>
-              <div class="sponsor-text">
-                <h4>광고 없이 몰입하는 MoA Pass — 월 3,990원</h4>
-                <p>전 회차 무제한 수어 PIP 오버레이와 아바타 크기·위치 저장 기능을 광고 없이 바로 이용하세요.</p>
-              </div>
-            </div>
-            <a href="pricing.html" class="btn btn-secondary btn-sm">멤버십 자세히 보기</a>
-          </div>
+    <!-- 콘텐츠 탐색 섹션 -->
+    <section class="container section">
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:16px; flex-wrap:wrap; margin-bottom:24px;">
+        <div class="filter-bar" style="display:flex; gap:8px; flex-wrap:wrap;">
+          <button type="button" class="filter-chip active" data-platform="ALL">전체</button>
+          <button type="button" class="filter-chip" data-platform="Netflix">Netflix</button>
+          <button type="button" class="filter-chip" data-platform="TVING">TVING</button>
+          <button type="button" class="filter-chip" data-platform="Wavve">Wavve</button>
+          <button type="button" class="filter-chip" data-platform="Disney+">Disney+</button>
+          <button type="button" class="filter-chip" data-platform="YouTube">YouTube</button>
+          <button type="button" class="filter-chip" data-platform="모아">모아</button>
         </div>
 
-        <!-- 우측 풀블리드 포스터 광고 배너 -->
-        <aside class="side-ad-rail" aria-label="우측 멤버십 광고">
-          <div class="side-ad-poster">
-            <div
-              class="side-ad-bg"
-              style="background-image: url('https://images.unsplash.com/photo-1536440136628-849c177e76a1?auto=format&fit=crop&w=700&q=85');"
-            ></div>
-            <span class="ad-badge">AD · PASS</span>
-            <div class="side-ad-bottom">
-              <span class="side-ad-eyebrow">월 3,990원 · 광고 제거</span>
-              <h4 class="side-ad-title">광고 없이 몰입하는<br/>MoA Pass</h4>
-              <p class="side-ad-desc">전 회차 무제한 수어 PIP · 맞춤 위치 저장</p>
-              <a href="pricing.html" class="btn btn-primary btn-sm" style="width:100%;">멤버십 시작</a>
-            </div>
+        <input
+          type="search"
+          id="catalogSearchInput"
+          placeholder="작품명 또는 장르 검색..."
+          style="padding:10px 16px; border-radius:999px; border:1px solid var(--border-subtle); background:var(--bg-surface); color:var(--text-primary); min-width:240px;"
+        />
+      </div>
+
+      <div class="catalog-grid" id="catalogPageGrid"></div>
+
+      <!-- 하단 멤버십 배너 -->
+      <div class="sponsor-banner" style="margin-top:36px; padding:22px 26px; border-radius:16px; background:var(--bg-surface); border:1px solid var(--border-subtle); display:flex; justify-content:space-between; align-items:center; gap:16px; flex-wrap:wrap;">
+        <div style="display:flex; align-items:center; gap:14px;">
+          <span style="font-size:11px; font-weight:700; padding:4px 8px; border-radius:6px; background:rgba(255,255,255,0.08); color:var(--text-muted);">AD</span>
+          <div>
+            <strong style="display:block; font-size:15px; margin-bottom:3px;">광고 없이 몰입하는 MoA Pass — 월 3,990원</strong>
+            <span style="font-size:13px; color:var(--text-secondary);">전 회차 무제한 수어 PIP 오버레이와 아바타 크기·위치 저장 기능을 광고 없이 바로 이용하세요.</span>
           </div>
-        </aside>
+        </div>
+        <a href="pricing.html" class="btn btn-secondary btn-sm">멤버십 자세히 보기</a>
       </div>
     </section>
   </main>
-
-  <!-- 푸터 -->
-  <footer class="site-footer">
-    <div class="container">
-      <div class="footer-grid">
-        <div class="footer-col">
-          <a href="index.html" class="logo" style="margin-bottom:12px;">
-            <svg width="26" height="19" viewBox="0 0 28 20" fill="none" xmlns="http://www.w3.org/2000/svg">
-              <defs>
-                <linearGradient id="moaFooterGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-                  <stop offset="0%" stop-color="#3B82F6"/>
-                  <stop offset="100%" stop-color="#A78BFA"/>
-                </linearGradient>
-              </defs>
-              <path d="M8.5 16C5.46243 16 3 13.3137 3 10C3 6.68629 5.46243 4 8.5 4C12.5 4 15.5 16 19.5 16C22.5376 16 25 13.3137 25 10C25 6.68629 22.5376 4 19.5 4C15.5 4 12.5 16 8.5 16Z" stroke="url(#moaFooterGrad)" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
-            </svg>
-            <span class="logo-text">MoA</span>
-          </a>
-          <p style="max-width:340px; line-height:1.6;">
-            기존 OTT 플랫폼 위에 AI 수어 아바타를 오버레이하여 농인과 청인이 같은 시간, 같은 감정으로 이야기를 나누는 배리어프리 미디어 서비스입니다.
-          </p>
-        </div>
-
-        <div class="footer-col">
-          <h4>서비스 메뉴</h4>
-          <ul>
-            <li><a href="index.html">수어 지원 콘텐츠</a></li>
-            <li><a href="player.html?id=1">수어 PIP 플레이어</a></li>
-            <li><a href="about.html">서비스 철학 · 파이프라인</a></li>
-            <li><a href="pricing.html">MoA Pass 멤버십</a></li>
-          </ul>
-        </div>
-
-        <div class="footer-col">
-          <h4>안내 및 운영</h4>
-          <ul>
-            <li><a href="community.html">수어 요청 · 소통 커뮤니티</a></li>
-            <li><a href="profile.html">내 프로필 · PIP 기본 설정</a></li>
-            <li><a href="admin.html">관리자 대시보드</a></li>
-          </ul>
-        </div>
-      </div>
-
-      <div class="footer-bottom">
-        <span>© 2026 MoA. All Rights Reserved.</span>
-        <span>본 프로토타입에 표기된 외부 OTT 서비스명 및 작품명은 연동 시연을 위한 예시이며, 각 권리사에 귀속됩니다.</span>
-      </div>
-    </div>
-  </footer>
 
   <script src="data.js"></script>
   <script src="supabase.js"></script>
   <script src="auth.js"></script>
   <script src="app.js"></script>
 </body>
+</html>
