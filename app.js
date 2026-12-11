@@ -91,10 +91,11 @@
   }
 
   function applyMembershipAdState() {
-    if (!isSubscribed()) return;
-    document.querySelectorAll('.side-ad-rail, .sponsor-banner').forEach((el) => {
-      el.style.display = 'none';
-    });
+    const sub = isSubscribed();
+    document.body.classList.toggle('is-subscribed', sub);
+    if (sub && typeof window.__moaClosePopupAd === 'function') {
+      window.__moaClosePopupAd(true);
+    }
   }
 
   /* YouTube 실제 영상 제목 & 유튜버(채널) 이름을 자동 동기화 */
