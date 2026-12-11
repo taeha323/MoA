@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MoA — YouTube 실시간 수어 PIP 플레이어</title>
+  <link rel="stylesheet" href="styles.css" />
+  <style>
+    /* 전체화면 전환 시 유튜브 영상과 수어 PIP를 함께 확대 */
+    .ott-wide-stage:fullscreen,
+    .ott-wide-stage:-webkit-full-screen {
+      width: 100vw !important;
+      height: 100vh !important;
+      max-width: none !important;
+      border-radius: 0 !important;
+      background: #000 !important;
+    }
+    .ott-wide-stage:fullscreen #ytPlayer,
+    .ott-wide-stage:-webkit-full-screen #ytPlayer {
+      width: 100% !important;
+      height: 100% !important;
+    }
+  </style>
+</head>
+<body>
+  <header class="site-header">
+    <div class="container header-inner">
+      <a href="index.html" class="logo" aria-label="MoA 홈">
+        <svg width="28" height="20" viewBox="0 0 28 20" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <linearGradient id="moaLogoGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stop-color="#3B82F6"/>
+              <stop offset="100%" stop-color="#A78BFA"/>
+            </linearGradient>
+          </defs>
+          <path d="M8.5 16C5.46243 16 3 13.3137 3 10C3 6.68629 5.46243 4 8.5 4C12.5 4 15.5 16 19.5 16C22.5376 16 25 13.3137 25 10C25 6.68629 22.5376 4 19.5 4C15.5 4 12.5 16 8.5 16Z" stroke="url(#moaLogoGrad)" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+        <span class="logo-text">MoA</span>
+      </a>
+
+      <nav class="nav-links" aria-label="주요 메뉴">
+        <a href="index.html">콘텐츠 탐색</a>
+        <a href="about.html">서비스 소개</a>
+        <a href="pricing.html">멤버십</a>
+        <a href="community.html">소통 커뮤니티</a>
+        <a href="profile.html">내 프로필 · 설정</a>
+      </nav>
+
+      <div class="header-cta">
+        <a href="pricing.html" class="btn btn-secondary btn-sm">MoA Pass</a>
+        <a href="player.html?id=1" class="btn btn-primary btn-sm">PIP 플레이어</a>
+      </div>
+    </div>
+  </header>
+
+  <main class="container section" id="youtubePlayerRoot">
+    <div style="display:flex; justify-content:space-between; align-items:flex-end; gap:16px; flex-wrap:wrap; margin-bottom:20px;">
+      <div>
+        <div style="font-size:13px; color:var(--accent-primary); font-weight:600; margin-bottom:6px;">
+          YouTube · 실시간 KSL 수어 오버레이 시연
+        </div>
+        <h1 style="margin:0 0 8px; font-size:28px;">모아 (MoA) — 실시간 수어 PIP 시연 플레이어</h1>
+        <p style="margin:0; color:var(--text-secondary); font-size:14px;">
+          스트리밍 영상 위에 AI 수어 아바타를 PIP로 동기화합니다. PIP 창에 마우스를 올려 세부 설정을 조정하거나 전체화면으로 감상하세요.
+        </p>
+      </div>
+
+      <div style="display:flex; gap:10px; align-items:center;">
+        <button type="button" class="btn btn-secondary btn-sm" id="btnTogglePip">수어 PIP ON</button>
+        <button type="button" class="btn btn-primary btn-sm" id="btnStageFullscreen">⛶ 전체화면</button>
+      </div>
+    </div>
+
+    <div class="ott-wide-stage" id="ottStage">
+      <div id="ytPlayer"></div>
+
+      <div class="stage-top-badges">
+        <span class="stage-pill">● 실시간 KSL 아바타 동기화 중</span>
+        <span class="stage-pill">CC + KSL</span>
+      </div>
+
+      <div class="stage-caption-box">
+        <div id="kslCaptionMain" class="stage-dialogue">“영화 속 핵심 장면과 인물의 감정선을 실시간 수어로 함께 전달합니다.”</div>
+        <div id="kslCaptionGloss" class="stage-gloss">[수어] 영화 · 핵심 · 장면 · 인물 · 감정 · 실시간 · 수어 · 전달</div>
+      </div>
+
+      <div class="pip-widget yt-pip-box" id="pipWidget" title="드래그하여 위치 이동">
+        <div class="pip-hover-toolbar">
+          <span class="pip-mini-badge">KSL AI</span>
+          <div style="display:flex; gap:4px;">
+            <button type="button" class="pip-icon-btn" id="btnPipMenu" title="세부 설정">☰</button>
+            <button type="button" class="pip-icon-btn" id="btnPipClose" title="숨기기">✕</button>
+          </div>
+        </div>
+
+        <div class="pip-avatar-viewport" id="pipAvatarViewport"></div>
+
+        <div class="pip-popover" id="pipPopover" aria-hidden="true">
+          <div class="pip-popover-head">
+            <strong>수어 PIP 빠른 설정</strong>
+            <button type="button" class="pip-icon-btn" id="btnClosePopover">✕</button>
+          </div>
+
+          <div class="pip-popover-group">
+            <span class="pip-popover-label">아바타 캐릭터</span>
+            <div class="pip-char-pills">
+              <button type="button" class="char-pill active" data-char="moa">모아</button>
+              <button type="button" class="char-pill" data-char="seoyeon">서연</button>
+              <button type="button" class="char-pill" data-char="dohyun">도현</button>
+              <button type="button" class="char-pill" data-char="nova">노바</button>
+            </div>
+          </div>
+
+          <label class="pip-popover-slider">
+            <div><span>크기</span><span id="valScale">100%</span></div>
+            <input type="range" id="rangeScale" min="75" max="140" value="100" />
+          </label>
+
+          <label class="pip-popover-slider">
+            <div><span>아바타 투명도</span><span id="valAvatarOpacity">95%</span></div>
+            <input type="range" id="rangeAvatarOpacity" min="45" max="100" value="95" />
+          </label>
+
+          <label class="pip-popover-slider">
+            <div><span>배경 박스 투명도</span><span id="valBgOpacity">75%</span></div>
+            <input type="range" id="rangeBgOpacity" min="0" max="100" value="75" />
+          </label>
+
+          <label class="pip-popover-slider">
+            <div><span>수어 속도</span><span id="valSpeed">1.0x</span></div>
+            <input type="range" id="rangeSpeed" min="0.7" max="1.4" step="0.1" value="1.0" />
+          </label>
+
+          <label style="display:flex; align-items:center; gap:6px; font-size:12px; color:#cbd5e1; margin:8px 0;">
+            <input type="checkbox" id="chkLockPosition" />
+            <span>현재 위치 고정하기</span>
+          </label>
+
+          <button type="button" class="btn btn-primary btn-sm" id="btnSavePipPrefs" style="width:100%;">현재 설정 저장</button>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <script src="data.js"></script>
+  <script src="supabase.js"></script>
+  <script src="auth.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
