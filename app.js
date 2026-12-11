@@ -1,9 +1,10 @@
-/* app.js — MoA 전체 페이지 통합 인터랙션 (YouTube 실제 제목/채널명 자동 동기화 포함) */
+/* app.js — MoA 전체 페이지 통합 인터랙션 */
 (function () {
   const PREFS_KEY = 'moa_pip_prefs_v4';
   const SUB_KEY = 'moa_pass_subscribed';
   const PROFILE_KEY = 'moa_user_profile_v1';
-  const POSTS_KEY = 'moa_community_posts_v1';
+  const POSTS_KEY = 'moa_community_posts_v2';
+  const VOTES_KEY = 'moa_post_votes_v1';
   const YOUTUBE_VIDEO_ID = '3baTA3lOho4';
 
   const AVATAR_META = {
@@ -82,9 +83,7 @@
   function savePrefs(prefs) {
     try {
       localStorage.setItem(PREFS_KEY, JSON.stringify(prefs));
-    } catch (e) {
-      console.warn('설정 저장 실패:', e);
-    }
+    } catch (e) {}
   }
 
   function isSubscribed() {
@@ -114,15 +113,12 @@
         const meta = await res.json();
         if (meta.title) item.title = meta.title;
         if (meta.author_name) item.channelName = meta.author_name;
-      } catch (e) {
-        // 네트워크 차단 시 data.js 기본값 유지
-      }
+      } catch (e) {}
     }));
 
     if (typeof onUpdated === 'function') onUpdated();
   }
 
-  /* 매끄럽게 이어지는 단일 구조 아바타 SVG */
   function buildSmoothAvatarSVG(charKey, mood) {
     const c = AVATAR_META[charKey] || AVATAR_META.moa;
     const m = mood || 'smile';
@@ -348,7 +344,6 @@
           ? `<a href="${targetHref}" class="btn btn-secondary btn-sm" style="width:100%; margin-top:auto;">바로가기</a>`
           : `<a href="${item.officialUrl}" target="_blank" rel="noopener noreferrer" class="btn btn-secondary btn-sm" style="width:100%; margin-top:auto;">바로가기</a>`;
 
-        // YouTube 콘텐츠는 부가설명 대신 유튜버(채널) 이름만 깔끔하게 표기
         const subInfoHtml = item.platform === 'YouTube'
           ? `<div style="font-size:13px; color:#cbd5e1; font-weight:600; margin:0 0 16px; display:flex; align-items:center; gap:6px;">
                <span style="display:inline-block; width:7px; height:7px; border-radius:50%; background:#ef4444;"></span>
@@ -391,7 +386,6 @@
 
     renderGrid();
 
-    // 실제 유튜브 제목 및 유튜버 이름 비동기 동기화 후 화면 갱신
     syncYoutubeOEmbedMetadata(() => {
       renderHero(slideIdx);
       renderGrid();
@@ -451,10 +445,8 @@
     function applyPipStyles(forceRebuildAvatar) {
       if (!pipBox) return;
       pipBox.classList.toggle('is-hidden', !prefs.enabled);
-      pipBox.classList.remove('pos-top-left', 'pos-top-right', 'pos-bottom-left', 'pos-bottom-right', 'pos-custom');
 
       if (prefs.position === 'custom' && typeof prefs.customX === 'number' && typeof prefs.customY === 'number') {
-        pipBox.classList.add('pos-custom');
         pipBox.style.left = `${prefs.customX}px`;
         pipBox.style.top = `${prefs.customY}px`;
         pipBox.style.right = 'auto';
@@ -462,9 +454,8 @@
       } else {
         pipBox.style.left = '';
         pipBox.style.top = '';
-        pipBox.style.right = '';
-        pipBox.style.bottom = '';
-        pipBox.classList.add(`pos-${prefs.position || 'bottom-right'}`);
+        pipBox.style.right = '16px';
+        pipBox.style.bottom = '16px';
       }
 
       pipBox.style.transform = `scale(${prefs.scale / 100})`;
@@ -483,7 +474,6 @@
 
       if (pipToggle) {
         pipToggle.textContent = prefs.enabled ? '아바타 ON' : '아바타 OFF';
-        pipToggle.classList.toggle('off', !prefs.enabled);
       }
       if (scaleRange) scaleRange.value = String(prefs.scale);
       if (scaleLabel) scaleLabel.textContent = `${prefs.scale}%`;
@@ -515,7 +505,6 @@
         startTop = pipRect.top - screenRect.top;
         movedDistance = 0;
         dragging = true;
-        pipBox.classList.add('is-dragging');
       }
 
       function moveDrag(clientX, clientY) {
@@ -540,7 +529,6 @@
       function endDrag() {
         if (!dragging) return;
         dragging = false;
-        pipBox.classList.remove('is-dragging');
         if (movedDistance > 3) suppressNextScreenClick = true;
       }
 
@@ -558,19 +546,6 @@
       });
 
       document.addEventListener('mouseup', endDrag);
-
-      pipBox.addEventListener('touchstart', (e) => {
-        if (!e.touches || !e.touches[0]) return;
-        e.stopPropagation();
-        beginDrag(e.touches[0].clientX, e.touches[0].clientY);
-      }, { passive: true });
-
-      document.addEventListener('touchmove', (e) => {
-        if (!dragging || !e.touches || !e.touches[0]) return;
-        moveDrag(e.touches[0].clientX, e.touches[0].clientY);
-      }, { passive: true });
-
-      document.addEventListener('touchend', endDrag);
       pipBox.addEventListener('click', (e) => e.stopPropagation());
     }
 
@@ -733,13 +708,12 @@
     }
   }
 
-  /* 2-B. YouTube 와이드 PIP 플레이어 (youtube.html — 전체화면에서도 PIP 유지) */
+  /* 2-B. YouTube 와이드 PIP 플레이어 (youtube.html) */
   function initYoutubePlayer() {
     const stage = document.getElementById('ottStage');
     const pipBox = document.getElementById('pipWidget');
     if (!stage || !pipBox) return;
 
-    // youtube.html 상단 제목도 실제 유튜브 제목 & 유튜버 이름과 동기화
     syncYoutubeOEmbedMetadata(() => {
       const contents = (window.MOA_DATA && Array.isArray(window.MOA_DATA.contents)) ? window.MOA_DATA.contents : [];
       const ytItem = contents.find((c) => c.youtubeId === YOUTUBE_VIDEO_ID);
@@ -747,7 +721,7 @@
       const subEl = document.querySelector('#youtubePlayerRoot p');
       if (ytItem && headingEl) headingEl.textContent = ytItem.title;
       if (ytItem && subEl && ytItem.channelName) {
-        subEl.textContent = `유튜버: ${ytItem.channelName} · PIP 창에 마우스를 올려 세부 설정을 조정하거나 전체화면으로 감상하세요.`;
+        subEl.textContent = `유튜버: ${ytItem.channelName} · PIP 창에 마우스를 올려 세부 설정을 조정하거나 우측 하단 버튼으로 전체화면을 켜세요.`;
       }
     });
 
@@ -778,7 +752,7 @@
       const stageRect = stage.getBoundingClientRect();
       const pipRect = pipBox.getBoundingClientRect();
       const spaceLeft = pipRect.left - stageRect.left;
-      pipBox.classList.toggle('popover-right', spaceLeft < 270);
+      pipBox.classList.toggle('popover-right', spaceLeft < 260);
     }
 
     function applyPipStyles(forceRebuildAvatar) {
@@ -786,7 +760,6 @@
       rootEl.style.setProperty('--pip-scale', (prefs.scale / 100).toFixed(2));
       rootEl.style.setProperty('--pip-avatar-opacity', (prefs.opacity / 100).toFixed(2));
       rootEl.style.setProperty('--pip-bg-opacity', (prefs.bgOpacity / 100).toFixed(2));
-      rootEl.style.setProperty('--ksl-speed', `${(1 / (prefs.speed || 1.0)).toFixed(2)}s`);
 
       pipBox.style.setProperty('--pip-avatar-alpha', String((prefs.opacity ?? 95) / 100));
       pipBox.style.setProperty('--pip-bg-alpha', String((prefs.bgOpacity ?? 75) / 100));
@@ -875,10 +848,14 @@
     }
 
     const btnFullscreen = document.getElementById('btnStageFullscreen');
+    const fsSymbolIcon = document.getElementById('fsSymbolIcon');
     function syncFullscreenButton() {
-      if (!btnFullscreen) return;
+      if (!btnFullscreen || !fsSymbolIcon) return;
       const isFs = Boolean(document.fullscreenElement || document.webkitFullscreenElement);
-      btnFullscreen.textContent = isFs ? '✕ 전체화면 종료' : '⛶ 전체화면';
+      btnFullscreen.setAttribute('aria-label', isFs ? '전체화면 종료' : '전체화면 전환');
+      fsSymbolIcon.innerHTML = isFs
+        ? '<polyline points="4 10 10 10 10 4"></polyline><line x1="10" y1="10" x2="3" y2="3"></line><polyline points="20 14 14 14 14 20"></polyline><line x1="14" y1="14" x2="21" y2="21"></line>'
+        : '<polyline points="10 4 4 4 4 10"></polyline><line x1="4" y1="4" x2="10" y2="10"></line><polyline points="14 20 20 20 20 14"></polyline><line x1="20" y1="20" x2="14" y2="14"></line>';
     }
 
     btnFullscreen?.addEventListener('click', async () => {
@@ -896,9 +873,7 @@
             document.webkitExitFullscreen();
           }
         }
-      } catch (err) {
-        console.warn('전체화면 전환 오류:', err);
-      }
+      } catch (err) {}
     });
 
     document.addEventListener('fullscreenchange', syncFullscreenButton);
@@ -1056,34 +1031,73 @@
     applyPipStyles(true);
   }
 
-  /* 3. 멤버십 (pricing.html) */
+  /* 3. 멤버십 & 결제 페이지 (pricing.html + checkout.html) */
   function initPricing() {
     const root = document.getElementById('pricingPageRoot');
     if (!root) return;
 
     const btn = document.getElementById('subscribePassBtn');
     const msg = document.getElementById('pricingStatusMsg');
+    const cancelBtn = document.getElementById('cancelPassBtn');
 
     function sync() {
       const active = isSubscribed();
-      if (btn) {
-        btn.textContent = active ? 'MoA Pass 구독 중 (클릭 시 해지)' : 'MoA Pass 시작하기 (월 3,990원)';
-      }
-      if (msg) {
-        msg.textContent = active ? '✓ 현재 MoA Pass(월 3,990원)가 활성화되어 광고가 제거되었습니다.' : '';
+      if (active) {
+        if (btn) {
+          btn.textContent = '✓ 현재 MoA Pass 이용 중';
+          btn.href = 'index.html';
+        }
+        if (msg) msg.textContent = '광고 제거 및 4종 수어 아바타 커스텀 혜택이 활성화되어 있습니다.';
+        if (cancelBtn) cancelBtn.style.display = 'inline-block';
+      } else {
+        if (btn) {
+          btn.textContent = 'MoA Pass 결제하기 (월 3,990원)';
+          btn.href = 'checkout.html';
+        }
+        if (msg) msg.textContent = '';
+        if (cancelBtn) cancelBtn.style.display = 'none';
       }
     }
 
-    if (btn) {
-      btn.addEventListener('click', () => {
-        localStorage.setItem(SUB_KEY, String(!isSubscribed()));
-        sync();
-      });
-    }
+    cancelBtn?.addEventListener('click', () => {
+      localStorage.setItem(SUB_KEY, 'false');
+      sync();
+    });
+
     sync();
   }
 
-  /* 4. 커뮤니티 (community.html) */
+  function initCheckout() {
+    const root = document.getElementById('checkoutPageRoot');
+    if (!root) return;
+
+    const methodBtns = document.querySelectorAll('.pay-method-btn[data-method]');
+    const methodLabel = document.getElementById('selectedPayMethodLabel');
+    const completeBtn = document.getElementById('btnCompleteCheckout');
+    const formWrap = document.getElementById('checkoutFormWrap');
+    const completeBox = document.getElementById('checkoutCompleteBox');
+
+    methodBtns.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        methodBtns.forEach((b) => b.classList.remove('active'));
+        btn.classList.add('active');
+        if (methodLabel) methodLabel.textContent = btn.dataset.method || '신용/체크카드';
+      });
+    });
+
+    completeBtn?.addEventListener('click', () => {
+      const agree = document.getElementById('chkAgreeTerms');
+      if (agree && !agree.checked) {
+        alert('정기결제 이용약관에 동의해 주세요.');
+        return;
+      }
+      localStorage.setItem(SUB_KEY, 'true');
+      if (formWrap) formWrap.style.display = 'none';
+      if (completeBox) completeBox.style.display = 'block';
+    });
+  }
+
+  /* 4. 커뮤니티 (community.html — 추천/비추천 토글 취소 + 내 글 수정·삭제) */
   function initCommunity() {
     const root = document.getElementById('communityPageRoot');
     if (!root) return;
@@ -1092,50 +1106,191 @@
     const formEl = document.getElementById('communityPostForm');
     const filterBtns = document.querySelectorAll('.comm-filter[data-cat]');
     let activeCat = 'ALL';
+    let editingPostId = null;
 
     function loadPosts() {
       try {
         const saved = JSON.parse(localStorage.getItem(POSTS_KEY) || 'null');
         if (Array.isArray(saved) && saved.length) return saved;
       } catch (e) {}
-      return (window.MOA_DATA && window.MOA_DATA.defaultPosts) ? [...window.MOA_DATA.defaultPosts] : [];
+      return (window.MOA_DATA && window.MOA_DATA.defaultPosts)
+        ? window.MOA_DATA.defaultPosts.map((p) => Object.assign({ dislikes: 0, isMine: false }, p))
+        : [];
+    }
+
+    function loadVotes() {
+      try {
+        return JSON.parse(localStorage.getItem(VOTES_KEY) || '{}') || {};
+      } catch (e) {
+        return {};
+      }
     }
 
     let posts = loadPosts();
+    let userVotes = loadVotes();
 
     function savePosts() {
-      try {
-        localStorage.setItem(POSTS_KEY, JSON.stringify(posts));
-      } catch (e) {}
+      try { localStorage.setItem(POSTS_KEY, JSON.stringify(posts)); } catch (e) {}
+    }
+
+    function saveVotes() {
+      try { localStorage.setItem(VOTES_KEY, JSON.stringify(userVotes)); } catch (e) {}
+    }
+
+    function escapeHtml(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
     }
 
     function renderPosts() {
       if (!listEl) return;
       const filtered = posts.filter((p) => activeCat === 'ALL' || p.category === activeCat);
-      listEl.innerHTML = filtered.map((p) => `
-        <article class="post-card">
-          <div class="post-header">
-            <span class="post-badge">${p.category}</span>
-            <span style="font-size:12px; color:var(--text-muted);">${p.createdAt || '방금 전'}</span>
-          </div>
-          <h3 class="post-title">${p.title}</h3>
-          <p class="post-body">${p.body}</p>
-          <div class="post-footer">
-            <span>작성자: ${p.author}</span>
-            <button type="button" class="like-btn" data-like-id="${p.id}">♥ 공감 ${p.likes || 0}</button>
-          </div>
-        </article>
-      `).join('');
 
-      listEl.querySelectorAll('.like-btn[data-like-id]').forEach((btn) => {
+      if (!filtered.length) {
+        listEl.innerHTML = `<div class="post-card" style="text-align:center; color:#94a3b8; padding:40px;">등록된 게시글이 없습니다.</div>`;
+        return;
+      }
+
+      listEl.innerHTML = filtered.map((p) => {
+        const myVote = userVotes[p.id] || null;
+        const likeActive = myVote === 'like' ? 'active-like' : '';
+        const dislikeActive = myVote === 'dislike' ? 'active-dislike' : '';
+
+        if (editingPostId === p.id) {
+          return `
+            <article class="post-card">
+              <div style="font-size:13px; font-weight:700; color:#818cf8; margin-bottom:10px;">내 게시글 수정</div>
+              <select id="editCat_${p.id}" class="comm-input">
+                <option value="작품 추천 & 후기" ${p.category === '작품 추천 & 후기' ? 'selected' : ''}>작품 추천 & 후기</option>
+                <option value="수어 표현 질문" ${p.category === '수어 표현 질문' ? 'selected' : ''}>수어 표현 질문</option>
+                <option value="함께 수어 공부" ${p.category === '함께 수어 공부' ? 'selected' : ''}>함께 수어 공부</option>
+              </select>
+              <input type="text" id="editTitle_${p.id}" class="comm-input" value="${escapeHtml(p.title)}" />
+              <textarea id="editBody_${p.id}" class="comm-input" rows="4">${escapeHtml(p.body)}</textarea>
+              <div style="display:flex; gap:8px; justify-content:flex-end;">
+                <button type="button" class="btn btn-secondary btn-sm" data-cancel-edit="${p.id}">취소</button>
+                <button type="button" class="btn btn-primary btn-sm" data-save-edit="${p.id}">수정 완료</button>
+              </div>
+            </article>
+          `;
+        }
+
+        const ownerControls = p.isMine
+          ? `<div class="owner-actions">
+               <button type="button" class="owner-btn" data-edit-id="${p.id}">수정</button>
+               <button type="button" class="owner-btn delete" data-delete-id="${p.id}">삭제</button>
+             </div>`
+          : '';
+
+        return `
+          <article class="post-card">
+            <div class="post-header">
+              <div style="display:flex; align-items:center; gap:8px;">
+                <span class="post-badge">${escapeHtml(p.category)}</span>
+                ${p.isMine ? '<span class="mine-badge">내 글</span>' : ''}
+              </div>
+              <div style="display:flex; align-items:center; gap:10px;">
+                <span style="font-size:12px; color:#94a3b8;">${escapeHtml(p.createdAt || '방금 전')}</span>
+                ${ownerControls}
+              </div>
+            </div>
+            <h3 class="post-title">${escapeHtml(p.title)}</h3>
+            <p class="post-body">${escapeHtml(p.body)}</p>
+            <div class="post-footer">
+              <span>작성자: ${escapeHtml(p.author)}</span>
+              <div class="vote-group">
+                <button type="button" class="vote-btn ${likeActive}" data-vote="like" data-post-id="${p.id}">
+                  👍 추천 ${p.likes || 0}
+                </button>
+                <button type="button" class="vote-btn ${dislikeActive}" data-vote="dislike" data-post-id="${p.id}">
+                  👎 비추천 ${p.dislikes || 0}
+                </button>
+              </div>
+            </div>
+          </article>
+        `;
+      }).join('');
+
+      // 추천 / 비추천 토글 (같은 버튼 다시 누르면 취소, 반대 버튼 누르면 전환)
+      listEl.querySelectorAll('.vote-btn[data-post-id]').forEach((btn) => {
         btn.addEventListener('click', () => {
-          const pid = Number(btn.getAttribute('data-like-id'));
+          const pid = Number(btn.getAttribute('data-post-id'));
+          const voteType = btn.getAttribute('data-vote');
           const target = posts.find((item) => item.id === pid);
-          if (target) {
-            target.likes = (target.likes || 0) + 1;
-            savePosts();
-            renderPosts();
+          if (!target) return;
+
+          target.likes = target.likes || 0;
+          target.dislikes = target.dislikes || 0;
+          const prev = userVotes[pid] || null;
+
+          if (prev === voteType) {
+            if (voteType === 'like') target.likes = Math.max(0, target.likes - 1);
+            if (voteType === 'dislike') target.dislikes = Math.max(0, target.dislikes - 1);
+            delete userVotes[pid];
+          } else {
+            if (prev === 'like') target.likes = Math.max(0, target.likes - 1);
+            if (prev === 'dislike') target.dislikes = Math.max(0, target.dislikes - 1);
+
+            if (voteType === 'like') target.likes += 1;
+            if (voteType === 'dislike') target.dislikes += 1;
+            userVotes[pid] = voteType;
           }
+
+          savePosts();
+          saveVotes();
+          renderPosts();
+        });
+      });
+
+      // 내 게시물 수정 시작
+      listEl.querySelectorAll('[data-edit-id]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          editingPostId = Number(btn.getAttribute('data-edit-id'));
+          renderPosts();
+        });
+      });
+
+      // 내 게시물 수정 취소
+      listEl.querySelectorAll('[data-cancel-edit]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          editingPostId = null;
+          renderPosts();
+        });
+      });
+
+      // 내 게시물 수정 저장
+      listEl.querySelectorAll('[data-save-edit]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const pid = Number(btn.getAttribute('data-save-edit'));
+          const target = posts.find((item) => item.id === pid);
+          if (!target) return;
+
+          const newCat = document.getElementById(`editCat_${pid}`)?.value || target.category;
+          const newTitle = document.getElementById(`editTitle_${pid}`)?.value.trim();
+          const newBody = document.getElementById(`editBody_${pid}`)?.value.trim();
+          if (!newTitle || !newBody) return;
+
+          target.category = newCat;
+          target.title = newTitle;
+          target.body = newBody;
+          editingPostId = null;
+          savePosts();
+          renderPosts();
+        });
+      });
+
+      // 내 게시물 삭제
+      listEl.querySelectorAll('[data-delete-id]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const pid = Number(btn.getAttribute('data-delete-id'));
+          posts = posts.filter((item) => item.id !== pid);
+          delete userVotes[pid];
+          savePosts();
+          saveVotes();
+          renderPosts();
         });
       });
     }
@@ -1153,7 +1308,7 @@
       formEl.addEventListener('submit', (e) => {
         e.preventDefault();
         const cat = document.getElementById('postCategory').value;
-        const author = document.getElementById('postAuthor').value.trim() || '익명 시청자';
+        const author = document.getElementById('postAuthor').value.trim() || '김태하';
         const title = document.getElementById('postTitle').value.trim();
         const body = document.getElementById('postBody').value.trim();
         if (!title || !body) return;
@@ -1165,6 +1320,8 @@
           title,
           body,
           likes: 0,
+          dislikes: 0,
+          isMine: true,
           createdAt: '방금 전'
         });
         savePosts();
@@ -1245,6 +1402,7 @@
     initStandardPlayer();
     initYoutubePlayer();
     initPricing();
+    initCheckout();
     initCommunity();
     initProfile();
   });
