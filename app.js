@@ -1,4 +1,4 @@
-/* app.js — MoA 전체 페이지 통합 인터랙션 (외곽 그라데이션 누끼 & PIP 메뉴 복구) */
+/* app.js — MoA 전체 페이지 통합 인터랙션 (투명 PNG 아바타 & PIP UI 수정) */
 (function () {
   const PREFS_KEY = 'moa_pip_prefs_v5';
   const SUB_KEY = 'moa_pass_subscribed';
@@ -7,12 +7,12 @@
   const VOTES_KEY = 'moa_post_votes_v1';
   const YOUTUBE_VIDEO_ID = '3baTA3lOho4';
 
-  /* 4종 실사 AI 수어 아바타 메타데이터 (여성 2명 + 남성 2명) */
+  /* 4종 투명 PNG AI 수어 아바타 메타데이터 (여성 2명 + 남성 2명) */
   const AVATAR_META = {
     moa: {
       name: '모아',
       tag: '표준형 · 여성',
-      image: 'avatar-moa.jpg',
+      image: 'avatar-moa.png',
       accent: '#818cf8',
       skin: '#f6d2be',
       hair: '#1e2433',
@@ -23,7 +23,7 @@
     seoyeon: {
       name: '서연',
       tag: '앵커형 · 여성',
-      image: 'avatar-seoyeon.jpg',
+      image: 'avatar-seoyeon.png',
       accent: '#60a5fa',
       skin: '#fae0d2',
       hair: '#1e293b',
@@ -34,7 +34,7 @@
     dohyun: {
       name: '도현',
       tag: '선명형 · 남성',
-      image: 'avatar-dohyun.jpg',
+      image: 'avatar-dohyun.png',
       accent: '#34d399',
       skin: '#ecc2a6',
       hair: '#141820',
@@ -45,7 +45,7 @@
     nova: {
       name: '노바',
       tag: '가이드형 · 남성',
-      image: 'avatar-nova.jpg',
+      image: 'avatar-nova.png',
       accent: '#a78bfa',
       skin: '#f0cbb2',
       hair: '#181c26',
@@ -67,151 +67,6 @@
     locked: false,
     speed: 1.0
   };
-
-  /* 외곽 그라데이션 추적 누끼 캐시 */
-  const KEYED_IMAGE_CACHE = {};
-
-  function getTransparentCutoutUrl(src) {
-    if (KEYED_IMAGE_CACHE[src]) {
-      return Promise.resolve(KEYED_IMAGE_CACHE[src]);
-    }
-    return new Promise((resolve, reject) => {
-      const img = new Image();
-      img.crossOrigin = 'anonymous';
-      img.onload = () => {
-        try {
-          const maxDim = 480;
-          const ratio = Math.min(1, maxDim / Math.max(img.width, img.height));
-          const w = Math.max(1, Math.round(img.width * ratio));
-          const h = Math.max(1, Math.round(img.height * ratio));
-
-          const canvas = document.createElement('canvas');
-          canvas.width = w;
-          canvas.height = h;
-          const ctx = canvas.getContext('2d');
-          ctx.drawImage(img, 0, 0, w, h);
-
-          const imageData = ctx.getImageData(0, 0, w, h);
-          const data = imageData.data;
-          const total = w * h;
-
-          /* 0: 미방문, 1: 배경 확정 */
-          const mask = new Uint8Array(total);
-          const queue = new Int32Array(total);
-          let head = 0;
-          let tail = 0;
-
-          function isLowChroma(idx4) {
-            const r = data[idx4];
-            const g = data[idx4 + 1];
-            const b = data[idx4 + 2];
-            const maxC = Math.max(r, g, b);
-            const minC = Math.min(r, g, b);
-            return (maxC - minC) <= 28;
-          }
-
-          function enqueue(x, y) {
-            if (x < 0 || x >= w || y < 0 || y >= h) return;
-            const pos = y * w + x;
-            if (mask[pos] !== 0) return;
-            const idx4 = pos * 4;
-            if (!isLowChroma(idx4)) return;
-            mask[pos] = 1;
-            queue[tail++] = pos;
-          }
-
-          /* 상단 및 좌·우 외곽 테두리(하단 88%까지)를 시작점으로 시드 등록 */
-          const sideLimit = Math.floor(h * 0.88);
-          for (let x = 0; x < w; x++) {
-            enqueue(x, 0);
-            enqueue(x, 1);
-          }
-          for (let y = 0; y < sideLimit; y++) {
-            enqueue(0, y);
-            enqueue(1, y);
-            enqueue(w - 1, y);
-            enqueue(w - 2, y);
-          }
-
-          /* 인접 픽셀 간 색상 차이가 작으면 그라데이션 배경으로 간주하고 확장 */
-          while (head < tail) {
-            const pos = queue[head++];
-            const x = pos % w;
-            const y = (pos - x) / w;
-            const idx4 = pos * 4;
-            const r = data[idx4];
-            const g = data[idx4 + 1];
-            const b = data[idx4 + 2];
-
-            const neighbors = [
-              [x - 1, y],
-              [x + 1, y],
-              [x, y - 1],
-              [x, y + 1]
-            ];
-
-            for (let k = 0; k < 4; k++) {
-              const nx = neighbors[k][0];
-              const ny = neighbors[k][1];
-              if (nx < 0 || nx >= w || ny < 0 || ny >= h) continue;
-              const nPos = ny * w + nx;
-              if (mask[nPos] !== 0) continue;
-
-              const nIdx4 = nPos * 4;
-              const nr = data[nIdx4];
-              const ng = data[nIdx4 + 1];
-              const nb = data[nIdx4 + 2];
-
-              const maxC = Math.max(nr, ng, nb);
-              const minC = Math.min(nr, ng, nb);
-              if (maxC - minC > 30) continue;
-
-              const stepDiff = Math.abs(nr - r) + Math.abs(ng - g) + Math.abs(nb - b);
-              if (stepDiff <= 22) {
-                mask[nPos] = 1;
-                queue[tail++] = nPos;
-              }
-            }
-          }
-
-          /* 마스크 적용 + 경계면 2px 안티앨리어싱 페더링 */
-          for (let y = 0; y < h; y++) {
-            for (let x = 0; x < w; x++) {
-              const pos = y * w + x;
-              const idx4 = pos * 4;
-              if (mask[pos] === 1) {
-                data[idx4 + 3] = 0;
-              } else {
-                let bgNeighbors = 0;
-                for (let dy = -1; dy <= 1; dy++) {
-                  for (let dx = -1; dx <= 1; dx++) {
-                    const nx = x + dx;
-                    const ny = y + dy;
-                    if (nx >= 0 && nx < w && ny >= 0 && ny < h) {
-                      if (mask[ny * w + nx] === 1) bgNeighbors++;
-                    }
-                  }
-                }
-                if (bgNeighbors > 0) {
-                  const keepRatio = Math.max(0.15, 1 - bgNeighbors * 0.14);
-                  data[idx4 + 3] = Math.round(data[idx4 + 3] * keepRatio);
-                }
-              }
-            }
-          }
-
-          ctx.putImageData(imageData, 0, 0);
-          const cutoutUrl = canvas.toDataURL('image/png');
-          KEYED_IMAGE_CACHE[src] = cutoutUrl;
-          resolve(cutoutUrl);
-        } catch (err) {
-          resolve(src);
-        }
-      };
-      img.onerror = () => reject(new Error('Image load failed'));
-      img.src = src;
-    });
-  }
 
   function getPrefs() {
     try {
@@ -240,7 +95,7 @@
     }
   }
 
-  /* 실사 캐릭터 수어 모션 + 투명 배경 분리 + PIP 햄버거 메뉴 레이어 보호 CSS */
+  /* 투명 PNG 아바타 모션 + 상단 짙은 바 제거 + 설정 팝오버 잘림 해결 CSS */
   function injectAvatarMotionStyles() {
     if (document.getElementById('moaAvatarMotionStyles')) return;
     const style = document.createElement('style');
@@ -253,16 +108,8 @@
         background: rgba(15, 23, 42, var(--pip-bg-alpha, 0.75)) !important;
         transition: background-color 0.12s ease, border-color 0.12s ease, box-shadow 0.12s ease;
       }
-      /* 유튜브 PIP는 설정 팝오버가 바깥에 펼쳐지므로 overflow: visible 유지 */
       #pipWidget.pip-widget {
         overflow: visible !important;
-      }
-      #pipWidget .pip-hover-toolbar {
-        z-index: 30 !important;
-        pointer-events: auto !important;
-      }
-      #pipWidget .pip-popover {
-        z-index: 40 !important;
       }
       #liveDemoPip.pip-widget.bg-transparent,
       #pipWidget.pip-widget.bg-transparent {
@@ -270,6 +117,41 @@
         box-shadow: none !important;
         backdrop-filter: none !important;
       }
+
+      /* 상단 짙은 바 제거: 아바타 얼굴을 가리지 않도록 툴바 배경 완전 투명화 */
+      #pipWidget .pip-hover-toolbar {
+        background: transparent !important;
+        backdrop-filter: none !important;
+        -webkit-backdrop-filter: none !important;
+        border: none !important;
+        box-shadow: none !important;
+        padding: 8px 10px !important;
+        z-index: 30 !important;
+        pointer-events: auto !important;
+      }
+      #pipWidget .pip-hover-toolbar .pip-badge,
+      #pipWidget .pip-hover-toolbar button {
+        background: rgba(15, 23, 42, 0.55) !important;
+        backdrop-filter: blur(4px);
+        border: 1px solid rgba(255, 255, 255, 0.16) !important;
+        box-shadow: 0 2px 6px rgba(0, 0, 0, 0.3) !important;
+      }
+
+      /* 설정 팝오버가 중간에 잘리지 않고 저장 버튼까지 모두 감싸도록 수정 */
+      #pipWidget .pip-popover {
+        z-index: 40 !important;
+        height: auto !important;
+        min-height: fit-content !important;
+        max-height: none !important;
+        overflow: visible !important;
+        background: rgba(13, 18, 30, 0.96) !important;
+        border: 1px solid rgba(129, 140, 248, 0.35) !important;
+        border-radius: 16px !important;
+        box-shadow: 0 20px 48px rgba(0, 0, 0, 0.68) !important;
+        padding: 16px !important;
+        box-sizing: border-box !important;
+      }
+
       #liveDemoPip .avatar-figure,
       #pipWidget .pip-avatar-viewport,
       .hero-preview .avatar-figure {
@@ -292,14 +174,12 @@
         height: 100%;
         overflow: hidden;
         background: transparent !important;
-        -webkit-mask-image: linear-gradient(to bottom, #000 84%, transparent 100%);
-        mask-image: linear-gradient(to bottom, #000 84%, transparent 100%);
       }
       .moa-photo-avatar-img {
         width: 100%;
         height: 100%;
         object-fit: cover;
-        object-position: center 14%;
+        object-position: center 12%;
         transform-origin: 50% 90%;
         will-change: transform;
         display: block;
@@ -317,19 +197,19 @@
 
       @keyframes moaKslSigningBody {
         0% {
-          transform: scale(1.04) translateY(0px) rotate(0deg);
+          transform: scale(1.03) translateY(0px) rotate(0deg);
         }
         25% {
-          transform: scale(1.065) translateY(-2.5px) rotate(-1.1deg);
+          transform: scale(1.055) translateY(-2px) rotate(-1deg);
         }
         50% {
-          transform: scale(1.05) translateY(-1px) rotate(0.4deg);
+          transform: scale(1.04) translateY(-1px) rotate(0.4deg);
         }
         75% {
-          transform: scale(1.07) translateY(-3px) rotate(1.2deg);
+          transform: scale(1.06) translateY(-2.5px) rotate(1.1deg);
         }
         100% {
-          transform: scale(1.04) translateY(0px) rotate(0deg);
+          transform: scale(1.03) translateY(0px) rotate(0deg);
         }
       }
     `;
@@ -358,7 +238,7 @@
     if (typeof onUpdated === 'function') onUpdated();
   }
 
-  /* 이미지 미배치 시 자동 대체되는 백업 벡터 아바타 */
+  /* PNG 파일 미배치 시 자동 대체되는 백업 벡터 아바타 */
   function buildFallbackAvatarSVG(charKey, mood) {
     const c = AVATAR_META[charKey] || AVATAR_META.moa;
     const m = mood || 'smile';
@@ -413,21 +293,17 @@
     }
 
     fig.innerHTML = `
-      <div class="moa-photo-avatar-stage is-signing mood-${currentMood}" data-char="${key}" style="--avatar-accent:${meta.accent};">
+      <div class="moa-photo-avatar-stage is-signing mood-${currentMood}" data-char="${key}">
         <img class="moa-photo-avatar-img" src="${meta.image}" alt="${meta.name} 수어 아바타" />
       </div>
     `;
 
     const imgEl = fig.querySelector('.moa-photo-avatar-img');
-    getTransparentCutoutUrl(meta.image)
-      .then((cutoutUrl) => {
-        if (imgEl && fig.contains(imgEl)) {
-          imgEl.src = cutoutUrl;
-        }
-      })
-      .catch(() => {
+    if (imgEl) {
+      imgEl.addEventListener('error', () => {
         fig.innerHTML = buildFallbackAvatarSVG(key, currentMood);
-      });
+      }, { once: true });
+    }
   }
 
   /* 1. 메인 홈 (index.html) */
