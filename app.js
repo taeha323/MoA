@@ -1,4 +1,4 @@
-/* app.js — MoA 전체 페이지 통합 인터랙션 (투명 PNG 아바타 & PIP UI 수정) */
+/* app.js — MoA 전체 페이지 통합 인터랙션 (투명 PNG 아바타 & 설정창 크기 고정) */
 (function () {
   const PREFS_KEY = 'moa_pip_prefs_v5';
   const SUB_KEY = 'moa_pass_subscribed';
@@ -95,7 +95,7 @@
     }
   }
 
-  /* 투명 PNG 아바타 모션 + 상단 짙은 바 제거 + 설정 팝오버 잘림 해결 CSS */
+  /* 투명 PNG 아바타 모션 + 상단 짙은 바 제거 + 설정창 크기·높이 고정 CSS */
   function injectAvatarMotionStyles() {
     if (document.getElementById('moaAvatarMotionStyles')) return;
     const style = document.createElement('style');
@@ -137,19 +137,25 @@
         box-shadow: 0 2px 6px rgba(0, 0, 0, 0.3) !important;
       }
 
-      /* 설정 팝오버가 중간에 잘리지 않고 저장 버튼까지 모두 감싸도록 수정 */
+      /* PIP 크기를 조절해도 햄버거 설정창은 항상 원래 100% 크기와 전체 높이를 유지 */
       #pipWidget .pip-popover {
         z-index: 40 !important;
+        width: 256px !important;
         height: auto !important;
         min-height: fit-content !important;
         max-height: none !important;
         overflow: visible !important;
+        transform: scale(calc(1 / var(--pip-scale, 1))) !important;
+        transform-origin: top right !important;
         background: rgba(13, 18, 30, 0.96) !important;
         border: 1px solid rgba(129, 140, 248, 0.35) !important;
         border-radius: 16px !important;
         box-shadow: 0 20px 48px rgba(0, 0, 0, 0.68) !important;
         padding: 16px !important;
         box-sizing: border-box !important;
+      }
+      #pipWidget.popover-right .pip-popover {
+        transform-origin: top left !important;
       }
 
       #liveDemoPip .avatar-figure,
@@ -857,18 +863,20 @@
       const stageRect = stage.getBoundingClientRect();
       const pipRect = pipBox.getBoundingClientRect();
       const spaceLeft = pipRect.left - stageRect.left;
-      pipBox.classList.toggle('popover-right', spaceLeft < 260);
+      pipBox.classList.toggle('popover-right', spaceLeft < 280);
     }
 
     function applyPipStyles(forceRebuildAvatar) {
       const rootEl = document.documentElement;
+      const scaleRatio = (prefs.scale || 100) / 100;
       const bgAlpha = (prefs.bgOpacity ?? 75) / 100;
       const avAlpha = (prefs.opacity ?? 95) / 100;
 
-      rootEl.style.setProperty('--pip-scale', (prefs.scale / 100).toFixed(2));
+      rootEl.style.setProperty('--pip-scale', scaleRatio.toFixed(2));
       rootEl.style.setProperty('--pip-avatar-opacity', avAlpha.toFixed(2));
       rootEl.style.setProperty('--pip-bg-opacity', bgAlpha.toFixed(2));
 
+      pipBox.style.setProperty('--pip-scale', String(scaleRatio));
       pipBox.style.setProperty('--pip-avatar-alpha', String(avAlpha));
       pipBox.style.setProperty('--pip-bg-alpha', String(bgAlpha));
       pipBox.style.setProperty('--sign-speed', String(Number(prefs.speed) || 1.0));
