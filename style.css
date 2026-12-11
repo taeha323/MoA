@@ -879,3 +879,453 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
 @media (max-width: 600px) {
   .poster-grid { grid-template-columns: 1fr; }
 }
+/* ===== MoA 와이드 단일 OTT 플레이어 & 호버 햄버거 PIP ===== */
+:root {
+  --pip-scale: 1;
+  --pip-avatar-opacity: 0.95;
+  --pip-bg-opacity: 0.75;
+  --ksl-speed: 1s;
+}
+
+.moa-body {
+  margin: 0;
+  background: #0b0d14;
+  color: #f4f6fb;
+  font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, sans-serif;
+}
+
+.moa-navbar {
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(11, 13, 20, 0.92);
+  backdrop-filter: blur(12px);
+}
+
+.moa-nav-inner {
+  max-width: 1360px;
+  margin: 0 auto;
+  padding: 14px 24px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.moa-logo {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #fff;
+  text-decoration: none;
+  font-weight: 800;
+  font-size: 1.25rem;
+}
+
+.moa-logo-mark {
+  color: #7c73ff;
+}
+
+.moa-nav-links {
+  display: flex;
+  gap: 22px;
+}
+
+.moa-nav-links a {
+  color: #9aa3b8;
+  text-decoration: none;
+  font-size: 0.92rem;
+}
+
+.moa-nav-links a.active,
+.moa-nav-links a:hover {
+  color: #ffffff;
+}
+
+.moa-nav-actions {
+  display: flex;
+  gap: 10px;
+}
+
+.btn-ghost {
+  padding: 9px 15px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.05);
+  color: #f4f6fb;
+  font-size: 0.88rem;
+  cursor: pointer;
+  text-decoration: none;
+  transition: background 0.18s ease;
+}
+
+.btn-ghost:hover {
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.btn-primary {
+  padding: 9px 16px;
+  border-radius: 10px;
+  border: none;
+  background: linear-gradient(135deg, #6c63ff, #8b7cff);
+  color: #fff;
+  font-weight: 600;
+  font-size: 0.88rem;
+  cursor: pointer;
+  text-decoration: none;
+  transition: opacity 0.18s ease;
+}
+
+.btn-primary:hover {
+  opacity: 0.92;
+}
+
+.player-wrapper {
+  max-width: 1360px;
+  margin: 0 auto;
+  padding: 24px 24px 48px;
+}
+
+.player-top-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 16px;
+  margin-bottom: 18px;
+  flex-wrap: wrap;
+}
+
+.player-breadcrumb {
+  margin: 0 0 6px;
+  font-size: 0.82rem;
+  color: #8c84ff;
+  font-weight: 600;
+}
+
+.player-title {
+  margin: 0 0 6px;
+  font-size: 1.65rem;
+  font-weight: 800;
+}
+
+.player-subtitle {
+  margin: 0;
+  color: #9ba3b8;
+  font-size: 0.92rem;
+}
+
+.player-top-buttons {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+/* 와이드 단일 영상 스테이지 */
+.ott-stage {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  min-height: 460px;
+  border-radius: 20px;
+  overflow: hidden;
+  background: #05060a;
+  border: 1px solid rgba(124, 115, 255, 0.28);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+}
+
+.youtube-frame-container,
+.youtube-frame-container iframe {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border: 0;
+}
+
+.ott-badge-row {
+  position: absolute;
+  top: 16px;
+  left: 16px;
+  right: 16px;
+  z-index: 15;
+  display: flex;
+  justify-content: space-between;
+  pointer-events: none;
+}
+
+.ott-live-pill,
+.ott-cc-pill {
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: rgba(12, 15, 24, 0.72);
+  backdrop-filter: blur(8px);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  font-size: 0.78rem;
+  color: #d8dcff;
+}
+
+/* 하단 실시간 수어 자막 */
+.ksl-subtitle-overlay {
+  position: absolute;
+  left: 24px;
+  bottom: 58px;
+  z-index: 15;
+  max-width: 560px;
+  padding: 12px 16px;
+  border-radius: 14px;
+  background: rgba(11, 13, 20, 0.78);
+  backdrop-filter: blur(10px);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  pointer-events: none;
+}
+
+.ksl-caption-main {
+  margin: 0 0 4px;
+  font-size: 0.96rem;
+  font-weight: 600;
+  color: #ffffff;
+}
+
+.ksl-caption-gloss {
+  margin: 0;
+  font-size: 0.78rem;
+  color: #a69eff;
+}
+
+/* ===== 플로팅 수어 아바타 PIP 위젯 ===== */
+.pip-widget {
+  position: absolute;
+  right: 24px;
+  bottom: 58px;
+  width: calc(220px * var(--pip-scale));
+  height: calc(220px * var(--pip-scale));
+  z-index: 30;
+  border-radius: 22px;
+  border: 1.5px solid rgba(138, 128, 255, 0.55);
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.55);
+  cursor: grab;
+  user-select: none;
+  touch-action: none;
+  transition: box-shadow 0.2s ease, border-color 0.2s ease;
+}
+
+.pip-widget:active {
+  cursor: grabbing;
+}
+
+.pip-widget.is-hidden {
+  display: none;
+}
+
+.pip-bg-layer {
+  position: absolute;
+  inset: 0;
+  border-radius: 20px;
+  background: rgba(16, 19, 30, var(--pip-bg-opacity));
+  backdrop-filter: blur(8px);
+  pointer-events: none;
+}
+
+.pip-avatar-viewport {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  overflow: hidden;
+  border-radius: 20px;
+  opacity: var(--pip-avatar-opacity);
+  pointer-events: none;
+}
+
+.ksl-avatar-svg {
+  width: 88%;
+  height: 88%;
+}
+
+/* 마우스 호버 시 우측 상단에 나타나는 간편 컨트롤 */
+.pip-hover-toolbar {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  z-index: 35;
+  display: flex;
+  gap: 6px;
+  padding: 4px;
+  border-radius: 999px;
+  background: rgba(14, 17, 28, 0.78);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  backdrop-filter: blur(8px);
+  opacity: 0;
+  transform: translateY(-4px);
+  pointer-events: none;
+  transition: opacity 0.18s ease, transform 0.18s ease;
+}
+
+.pip-widget:hover .pip-hover-toolbar,
+.pip-widget.menu-open .pip-hover-toolbar,
+.pip-widget:focus-within .pip-hover-toolbar {
+  opacity: 1;
+  transform: translateY(0);
+  pointer-events: auto;
+}
+
+.pip-icon-btn {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: none;
+  background: rgba(255, 255, 255, 0.08);
+  color: #f4f6fb;
+  font-size: 0.85rem;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  transition: background 0.16s ease;
+}
+
+.pip-icon-btn:hover {
+  background: #6c63ff;
+  color: #fff;
+}
+
+/* 햄버거 클릭 시 열리는 미니 반투명 설정 팝오버 */
+.pip-popover {
+  position: absolute;
+  top: 0;
+  right: calc(100% + 12px);
+  width: 248px;
+  padding: 14px;
+  border-radius: 16px;
+  background: rgba(18, 21, 34, 0.92);
+  backdrop-filter: blur(14px);
+  border: 1px solid rgba(138, 128, 255, 0.4);
+  box-shadow: 0 18px 42px rgba(0, 0, 0, 0.65);
+  color: #f4f6fb;
+  cursor: default;
+  display: none;
+  z-index: 40;
+}
+
+/* PIP가 왼쪽에 붙어 있으면 팝오버를 오른쪽에 표시 */
+.pip-widget.popover-right .pip-popover {
+  right: auto;
+  left: calc(100% + 12px);
+}
+
+.pip-popover.is-open {
+  display: block;
+}
+
+.pip-popover-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-weight: 700;
+  font-size: 0.92rem;
+  margin-bottom: 12px;
+}
+
+.pip-popover-close {
+  background: transparent;
+  border: none;
+  color: #9ba3b8;
+  cursor: pointer;
+  font-size: 0.95rem;
+}
+
+.pip-control-block {
+  margin-bottom: 12px;
+}
+
+.pip-control-label {
+  display: block;
+  font-size: 0.76rem;
+  color: #9ba3b8;
+  margin-bottom: 6px;
+}
+
+.pip-char-pills {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 5px;
+}
+
+.char-pill {
+  padding: 5px 0;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.05);
+  color: #cfd5e6;
+  font-size: 0.76rem;
+  cursor: pointer;
+}
+
+.char-pill.active {
+  background: #6c63ff;
+  border-color: #6c63ff;
+  color: #fff;
+  font-weight: 700;
+}
+
+.pip-slider-row {
+  display: block;
+  margin-bottom: 10px;
+}
+
+.pip-slider-meta {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.76rem;
+  color: #cfd5e6;
+  margin-bottom: 4px;
+}
+
+.pip-slider-row input[type='range'] {
+  width: 100%;
+  accent-color: #7c73ff;
+  cursor: pointer;
+}
+
+.pip-toggle-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 0.78rem;
+  color: #cfd5e6;
+  margin: 10px 0 12px;
+}
+
+.pip-save-btn {
+  width: 100%;
+  padding: 8px;
+  border-radius: 10px;
+  border: none;
+  background: #6c63ff;
+  color: #fff;
+  font-weight: 600;
+  font-size: 0.8rem;
+  cursor: pointer;
+}
+
+/* 수어 팔 모션 애니메이션 */
+.ksl-avatar-svg.is-signing .avatar-arm-left {
+  transform-origin: 66px 180px;
+  animation: kslSignLeft var(--ksl-speed) ease-in-out infinite alternate;
+}
+
+.ksl-avatar-svg.is-signing .avatar-arm-right {
+  transform-origin: 154px 180px;
+  animation: kslSignRight var(--ksl-speed) ease-in-out infinite alternate;
+}
+
+@keyframes kslSignLeft {
+  0% { transform: translate(0, 0) rotate(0deg); }
+  50% { transform: translate(8px, -12px) rotate(10deg); }
+  100% { transform: translate(3px, -20px) rotate(-6deg); }
+}
+
+@keyframes kslSignRight {
+  0% { transform: translate(0, 0) rotate(0deg); }
+  50% { transform: translate(-8px, -16px) rotate(-11deg); }
+  100% { transform: translate(-4px, -8px) rotate(7deg); }
+}
