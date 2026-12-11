@@ -1,4 +1,4 @@
-/* app.js — MoA 전체 페이지 통합 인터랙션 (PIP 플레이어 상단 헤더 '아바타 설정' 변경) */
+/* app.js — MoA 전체 페이지 통합 인터랙션 (콘텐츠 카드 전체 히트박스 클릭 전환) */
 (function () {
   const PREFS_KEY = 'moa_pip_prefs_v5';
   const SUB_KEY = 'moa_pass_subscribed';
@@ -424,7 +424,7 @@
         if (item.platform === 'YouTube' && item.channelName) {
           heroDesc.textContent = `유튜버: ${item.channelName}`;
         } else {
-          heroDesc.textContent = item.summary || '';
+          heroDesc.textContent = (item.summary || '').replace(/실시간\s*/g, '');
         }
       }
 
@@ -501,20 +501,22 @@
       }
 
       grid.innerHTML = filtered.map((item) => {
-        const targetHref = item.demoUrl || `player.html?id=${item.id}`;
-        const btnHtml = item.isDemo
-          ? `<a href="${targetHref}" class="btn btn-secondary btn-sm" style="width:100%; margin-top:auto;">바로가기</a>`
-          : `<a href="${item.officialUrl}" target="_blank" rel="noopener noreferrer" class="btn btn-secondary btn-sm" style="width:100%; margin-top:auto;">바로가기</a>`;
+        const isInternalPlayer = item.isDemo || (item.officialUrl && item.officialUrl.includes('player.html'));
+        const targetHref = item.demoUrl || (isInternalPlayer ? `player.html?id=${item.id}` : item.officialUrl);
+        const linkAttrs = isInternalPlayer
+          ? `href="${targetHref}"`
+          : `href="${targetHref}" target="_blank" rel="noopener noreferrer"`;
 
+        const cleanSummary = (item.summary || '').replace(/실시간\s*/g, '');
         const subInfoHtml = item.platform === 'YouTube'
-          ? `<div style="font-size:13px; color:#cbd5e1; font-weight:600; margin:0 0 16px; display:flex; align-items:center; gap:6px;">
+          ? `<div style="font-size:13px; color:#cbd5e1; font-weight:600; margin:0; display:flex; align-items:center; gap:6px;">
                <span style="display:inline-block; width:7px; height:7px; border-radius:50%; background:#ef4444;"></span>
                <span>${item.channelName || 'YouTube 크리에이터'}</span>
              </div>`
-          : `<p>${item.summary || ''}</p>`;
+          : `<p style="margin-bottom:0;">${cleanSummary}</p>`;
 
         return `
-          <article class="poster-card">
+          <a ${linkAttrs} class="poster-card" aria-label="${item.title} 시청하기" style="display:flex; flex-direction:column; text-decoration:none; color:inherit; cursor:pointer;">
             <div class="poster-media" style="background-image:url('${item.poster}');">
               <span class="ott-pill">${item.platform}</span>
               <span class="sign-pill">${item.isDemo ? 'PIP 시연작' : 'KSL 수어 지원'}</span>
@@ -523,9 +525,8 @@
               <div class="poster-meta">${item.genre} · ${item.year} (${item.duration})</div>
               <h3>${item.title}</h3>
               ${subInfoHtml}
-              ${btnHtml}
             </div>
-          </article>
+          </a>
         `;
       }).join('');
     }
@@ -562,13 +563,14 @@
     stripRealtimeText(root);
 
     const params = new URLSearchParams(window.location.search);
+    const hasExplicitContentId = params.has('id');
     const id = Number(params.get('id')) || 1;
     const contents = (window.MOA_DATA && window.MOA_DATA.contents) || [];
     const item = contents.find((c) => c.id === id) || contents[0] || {
-      title: '아바타 설정',
+      title: '미드나잇 아카이브: 침묵의 기록',
       platform: '모아',
-      genre: 'MOA 오리지널 · 수어 시연',
-      summary: '',
+      genre: '미스터리 · 스릴러',
+      summary: '사라진 음성 기록 속 숨겨진 단서를 추적하는 기록보관소 큐레이터의 이야기. AI 수어 통역 PIP 시연 지원작입니다.',
       poster: 'https://images.unsplash.com/photo-1536440136628-849c177e76a1?auto=format&fit=crop&w=1200&q=80'
     };
 
@@ -583,10 +585,21 @@
     const dialogueEl = document.getElementById('playerDialogue');
     const glossEl = document.getElementById('playerGloss');
 
-    /* 상단 작품 정보('모아 · 미스터리 · 스릴러', '미드나잇 아카이브: 침묵의 기록', 설명 문장) 제거 후 '아바타 설정'으로 통일 */
-    if (metaEl) metaEl.style.display = 'none';
-    if (titleEl) titleEl.textContent = '아바타 설정';
-    if (summaryEl) summaryEl.style.display = 'none';
+    if (hasExplicitContentId) {
+      if (metaEl) {
+        metaEl.style.display = '';
+        metaEl.textContent = `${item.platform} · ${item.genre.replace(/실시간\s*/g, '')}`;
+      }
+      if (titleEl) titleEl.textContent = item.title;
+      if (summaryEl) {
+        summaryEl.style.display = '';
+        summaryEl.textContent = (item.summary || '').replace(/실시간\s*/g, '');
+      }
+    } else {
+      if (metaEl) metaEl.style.display = 'none';
+      if (titleEl) titleEl.textContent = '아바타 설정';
+      if (summaryEl) summaryEl.style.display = 'none';
+    }
 
     const prefs = getPrefs();
     prefs.enabled = true;
