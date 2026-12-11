@@ -1,3 +1,4 @@
+/* auth.js — MoA 전 페이지 공통 로그인 · 회원가입 모달 (.header-cta 연동) */
 (() => {
   // 1. 로그인/회원가입 모달 HTML 자동 주입
   function injectAuthModal() {
@@ -37,12 +38,12 @@
 
             <p class="moa-auth-feedback" id="authFeedback" role="status"></p>
 
-            <button type="submit" class="btn-primary moa-auth-submit" id="btnAuthSubmit">로그인</button>
+            <button type="submit" class="btn btn-primary moa-auth-submit" id="btnAuthSubmit">로그인</button>
           </form>
 
           <div class="moa-auth-divider"><span>또는 빠른 시연</span></div>
 
-          <button type="button" class="btn-ghost moa-auth-demo-btn" id="btnDemoLogin">
+          <button type="button" class="btn btn-secondary moa-auth-demo-btn" id="btnDemoLogin">
             ⚡ 발표 시연용 계정으로 즉시 로그인
           </button>
         </div>
@@ -52,9 +53,9 @@
     document.body.insertAdjacentHTML('beforeend', modalHtml);
   }
 
-  // 2. 상단 네비게이션에 로그인/프로필 버튼 렌더링
+  // 2. 상단 네비게이션(.header-cta)에 로그인/프로필 버튼 렌더링
   async function syncNavbarAuthUI() {
-    const actionsEl = document.querySelector('.moa-nav-actions');
+    const actionsEl = document.querySelector('.header-cta') || document.querySelector('.moa-nav-actions');
     if (!actionsEl) return;
 
     const user = await window.getMoaCurrentUser?.();
@@ -71,17 +72,16 @@
         <span class="nav-user-badge" title="${user.email}">
           <span class="nav-user-dot"></span>${user.name}님
         </span>
-        <button type="button" class="btn-ghost" id="btnNavLogout">로그아웃</button>
+        <button type="button" class="btn btn-secondary btn-sm" id="btnNavLogout">로그아웃</button>
       `;
       document.getElementById('btnNavLogout')?.addEventListener('click', handleLogout);
     } else {
       slot.innerHTML = `
-        <button type="button" class="btn-ghost" id="btnNavOpenLogin">로그인 · 회원가입</button>
+        <button type="button" class="btn btn-secondary btn-sm" id="btnNavOpenLogin">로그인 · 회원가입</button>
       `;
       document.getElementById('btnNavOpenLogin')?.addEventListener('click', () => openAuthModal('login'));
     }
 
-    // 내 프로필 페이지 등에 사용자 정보 반영
     const profileNameEl = document.getElementById('profileUserName');
     const profileEmailEl = document.getElementById('profileUserEmail');
     if (profileNameEl) profileNameEl.textContent = user ? `${user.name}님` : '비회원 게스트';
