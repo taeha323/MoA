@@ -9,9 +9,23 @@ window.MOA_DATA = {
       year: 2026,
       duration: '124분',
       isDemo: true,
+      demoUrl: 'player.html?id=1',
       officialUrl: 'player.html?id=1',
       poster: 'https://images.unsplash.com/photo-1536440136628-849c177e76a1?auto=format&fit=crop&w=1200&q=80',
       summary: '사라진 음성 기록 속 숨겨진 단서를 추적하는 기록보관소 큐레이터의 이야기. 실시간 AI 수어 통역 PIP 시연 지원작입니다.'
+    },
+    {
+      id: 7,
+      title: '웰메이드 추리 스릴러 영화 리뷰',
+      platform: 'YouTube',
+      genre: '영화 리뷰 · 스릴러',
+      year: 2026,
+      duration: '15분',
+      isDemo: true,
+      demoUrl: 'youtube.html',
+      officialUrl: 'youtube.html',
+      poster: 'https://img.youtube.com/vi/3baTA3lOho4/maxresdefault.jpg',
+      summary: '연쇄살인사건 용의자가 경찰이라는 파격적 소재와 캐스팅으로 화제가 된 웰메이드 스릴러 리뷰. 실제 유튜브 재생 위에 KSL 수어 PIP가 오버레이됩니다.'
     },
     {
       id: 2,
