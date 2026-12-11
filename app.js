@@ -1,9 +1,10 @@
-/* app.js — MoA 전체 페이지 통합 인터랙션 (v20261127_4: 화면 배치 위치 UI 제거 + 자유 드래그 전용) */
+/* app.js — MoA 전체 페이지 통합 인터랙션 (v20261211_1: 와이드 YouTube 플레이어 + 호버 햄버거 PIP + 독립 PIP 분리) */
 (function () {
   const PREFS_KEY = 'moa_pip_prefs_v4';
   const SUB_KEY = 'moa_pass_subscribed';
   const PROFILE_KEY = 'moa_user_profile_v1';
   const POSTS_KEY = 'moa_community_posts_v1';
+  const YOUTUBE_VIDEO_ID = '3baTA3lOho4';
 
   const AVATAR_META = {
     moa: {
@@ -65,6 +66,7 @@
     position: 'bottom-right',
     customX: null,
     customY: null,
+    locked: false,
     speed: 1.0
   };
 
@@ -132,7 +134,7 @@
         : `<path d="M 77 43 C 75 22 88 17 100 17 C 112 17 125 22 123 43 C 120 30 112 27.5 103 30 C 95 32.5 86 29 77 43 Z" fill="${c.hair}"/>`;
 
     return `
-      <svg class="human-avatar-svg" viewBox="0 0 200 156" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+      <svg class="human-avatar-svg is-signing" viewBox="0 0 200 156" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
         <defs>
           <linearGradient id="skinGrad_${charKey}" x1="0" y1="0" x2="0" y2="1">
             <stop offset="0%" stop-color="${c.skin}"/>
@@ -147,12 +149,10 @@
         <!-- 뒷머리 -->
         ${hairBackSvg}
 
-        <!-- 상반신 (넓고 안정적인 어깨 실루엣) -->
+        <!-- 상반신 -->
         <g>
           <path d="M 48 156 C 50 107 64 86 85 83 L 115 83 C 136 86 150 107 152 156 Z" fill="url(#outfitGrad_${charKey})"/>
-          <!-- 심플 V넥 포인트 -->
           <path d="M 86 83 L 100 105 L 114 83 L 107 82.5 L 100 94 L 93 82.5 Z" fill="${c.outfitAccent}" opacity="0.9"/>
-          <!-- 목 -->
           <path d="M 92 67 L 92 84 Q 100 90 108 84 L 108 67 Z" fill="url(#skinGrad_${charKey})"/>
         </g>
 
@@ -199,7 +199,7 @@
     const key = AVATAR_META[charKey] ? charKey : 'moa';
     pipEl.classList.remove('char-moa', 'char-seoyeon', 'char-dohyun', 'char-nova');
     pipEl.classList.add(`char-${key}`);
-    const fig = pipEl.querySelector('.avatar-figure');
+    const fig = pipEl.querySelector('.avatar-figure') || pipEl.querySelector('.pip-avatar-viewport');
     if (fig) {
       fig.innerHTML = buildSmoothAvatarSVG(key, mood || 'smile');
     }
@@ -357,375 +357,372 @@
     renderGrid();
   }
 
-  /* 2. PIP 플레이어 (player.html) — 마우스·터치 자유 드래그 이동 + 불투명도 분리 제어 */
+  /* 2. 와이드 OTT 플레이어 (player.html) — YouTube 공식 임베드 + 호버 햄버거 PIP + 외부 탭용 독립 PIP 분리 */
   function initPlayer() {
-    const root = document.getElementById('playerPageRoot');
-    if (!root) return;
-
-    const params = new URLSearchParams(window.location.search);
-    const id = Number(params.get('id')) || 1;
-    const contents = (window.MOA_DATA && window.MOA_DATA.contents) || [];
-    const item = contents.find((c) => c.id === id) || contents[0];
-    if (!item) return;
-
-    const titleEl = document.getElementById('playerTitle');
-    const metaEl = document.getElementById('playerMeta');
-    const summaryEl = document.getElementById('playerSummary');
-    const videoEl = document.getElementById('demoVideoEl');
-    const screenBox = document.getElementById('demoPlayerScreen') || (videoEl ? videoEl.parentElement : null);
-    const playPauseBtn = document.getElementById('videoPlayPauseBtn');
-    const seekBar = document.getElementById('videoSeekBar');
-    const timeText = document.getElementById('videoTimeText');
-    const dialogueEl = document.getElementById('playerDialogue');
-    const glossEl = document.getElementById('playerGloss');
-
-    if (titleEl) titleEl.textContent = item.title;
-    if (metaEl) metaEl.textContent = `${item.platform} · ${item.genre}`;
-    if (summaryEl) summaryEl.textContent = item.summary;
+    const stage = document.getElementById('ottStage');
+    const pipBox = document.getElementById('pipWidget');
+    if (!stage || !pipBox) return;
 
     const prefs = getPrefs();
-    if (prefs.bgOpacity === undefined) prefs.bgOpacity = 75;
-    if (prefs.opacity === undefined) prefs.opacity = 95;
     let currentMood = 'smile';
-    let suppressNextScreenClick = false;
+    let ytPlayer = null;
+    let cueTimer = null;
+    let externalPipWindow = null;
 
-    const pipBox = document.getElementById('liveDemoPip');
-    const pipToggle = document.getElementById('demoPipToggle');
-    const charBtns = document.querySelectorAll('.char-btn[data-char]');
-    const charActiveText = document.getElementById('demoCharActiveLabel');
-    const scaleRange = document.getElementById('demoScaleRange');
-    const scaleLabel = document.getElementById('demoScaleLabel');
-    const opacityRange = document.getElementById('demoOpacityRange');
-    const opacityLabel = document.getElementById('demoOpacityLabel');
-    const bgOpacityRange = document.getElementById('demoBgOpacityRange');
-    const bgOpacityLabel = document.getElementById('demoBgOpacityLabel');
-    const speedRange = document.getElementById('demoSpeedRange');
-    const speedLabel = document.getElementById('demoSpeedLabel');
-    const saveBtn = document.getElementById('demoSavePrefsBtn');
-    const saveStatus = document.getElementById('demoSaveStatus');
+    const KSL_TIMELINE_CUES = [
+      {
+        sec: 0,
+        main: '“영화 속 핵심 장면과 인물의 감정선을 실시간 수어로 함께 전달합니다.”',
+        gloss: '[수어] 영화 · 핵심 · 장면 · 인물 · 감정 · 실시간 · 수어 · 전달'
+      },
+      {
+        sec: 15,
+        main: '“자막만으로는 놓치기 쉬운 대사의 뉘앙스를 표정과 손짓으로 살려냅니다.”',
+        gloss: '[수어] 자막 · 놓치다 · 대사 · 느낌 · 표정 · 손짓 · 살리다'
+      },
+      {
+        sec: 35,
+        main: '“원하는 위치로 수어 창을 옮기고 투명도를 조절해 몰입감을 유지하세요.”',
+        gloss: '[수어] 원하다 · 위치 · 수어창 · 이동 · 투명도 · 조절 · 몰입'
+      }
+    ];
+
+    function updatePopoverSide() {
+      const stageRect = stage.getBoundingClientRect();
+      const pipRect = pipBox.getBoundingClientRect();
+      const spaceLeft = pipRect.left - stageRect.left;
+      pipBox.classList.toggle('popover-right', spaceLeft < 270);
+    }
 
     function applyPipStyles(forceRebuildAvatar) {
-      if (!pipBox) return;
-      pipBox.classList.toggle('is-hidden', !prefs.enabled);
-      pipBox.classList.remove('pos-top-left', 'pos-top-right', 'pos-bottom-left', 'pos-bottom-right', 'pos-custom');
+      const rootEl = document.documentElement;
+      rootEl.style.setProperty('--pip-scale', (prefs.scale / 100).toFixed(2));
+      rootEl.style.setProperty('--pip-avatar-opacity', (prefs.opacity / 100).toFixed(2));
+      rootEl.style.setProperty('--pip-bg-opacity', (prefs.bgOpacity / 100).toFixed(2));
+      rootEl.style.setProperty('--ksl-speed', `${(1 / (prefs.speed || 1.0)).toFixed(2)}s`);
 
-      if (prefs.position === 'custom' && typeof prefs.customX === 'number' && typeof prefs.customY === 'number') {
-        pipBox.classList.add('pos-custom');
-        pipBox.style.left = `${prefs.customX}px`;
-        pipBox.style.top = `${prefs.customY}px`;
-        pipBox.style.right = 'auto';
-        pipBox.style.bottom = 'auto';
-      } else {
-        pipBox.style.left = '';
-        pipBox.style.top = '';
-        pipBox.style.right = '';
-        pipBox.style.bottom = '';
-        pipBox.classList.add(`pos-${prefs.position || 'bottom-right'}`);
-      }
-
-      pipBox.style.transform = `scale(${prefs.scale / 100})`;
       pipBox.style.setProperty('--pip-avatar-alpha', String((prefs.opacity ?? 95) / 100));
       pipBox.style.setProperty('--pip-bg-alpha', String((prefs.bgOpacity ?? 75) / 100));
+      pipBox.classList.toggle('is-hidden', !prefs.enabled);
+
+      if (prefs.position === 'custom' && typeof prefs.customX === 'number' && typeof prefs.customY === 'number') {
+        pipBox.style.right = 'auto';
+        pipBox.style.bottom = 'auto';
+        pipBox.style.left = `${prefs.customX}px`;
+        pipBox.style.top = `${prefs.customY}px`;
+      }
 
       if (forceRebuildAvatar) {
         applyAvatarCharacterTheme(pipBox, prefs.character, currentMood);
       }
 
-      const meta = AVATAR_META[prefs.character] || AVATAR_META.moa;
-      if (charActiveText) charActiveText.textContent = `${meta.name} (${meta.tag})`;
-      charBtns.forEach((btn) => {
-        btn.classList.toggle('active', btn.getAttribute('data-char') === prefs.character);
+      const scaleInput = document.getElementById('rangeScale');
+      const avatarOpInput = document.getElementById('rangeAvatarOpacity');
+      const bgOpInput = document.getElementById('rangeBgOpacity');
+      const speedInput = document.getElementById('rangeSpeed');
+      const lockInput = document.getElementById('chkLockPosition');
+      const btnTogglePip = document.getElementById('btnTogglePip');
+
+      if (scaleInput) {
+        scaleInput.value = String(prefs.scale);
+        document.getElementById('valScale').textContent = `${prefs.scale}%`;
+      }
+      if (avatarOpInput) {
+        avatarOpInput.value = String(prefs.opacity);
+        document.getElementById('valAvatarOpacity').textContent = `${prefs.opacity}%`;
+      }
+      if (bgOpInput) {
+        bgOpInput.value = String(prefs.bgOpacity);
+        document.getElementById('valBgOpacity').textContent = `${prefs.bgOpacity}%`;
+      }
+      if (speedInput) {
+        speedInput.value = String(prefs.speed);
+        document.getElementById('valSpeed').textContent = `${Number(prefs.speed).toFixed(1)}x`;
+      }
+      if (lockInput) {
+        lockInput.checked = Boolean(prefs.locked);
+      }
+      if (btnTogglePip) {
+        btnTogglePip.textContent = prefs.enabled ? '수어 PIP ON' : '수어 PIP OFF';
+      }
+
+      document.querySelectorAll('.char-pill[data-char]').forEach((btn) => {
+        btn.classList.toggle('active', btn.dataset.char === prefs.character);
       });
 
-      if (pipToggle) {
-        pipToggle.textContent = prefs.enabled ? '아바타 ON' : '아바타 OFF';
-        pipToggle.classList.toggle('off', !prefs.enabled);
+      if (ytPlayer && typeof ytPlayer.setPlaybackRate === 'function') {
+        try { ytPlayer.setPlaybackRate(Number(prefs.speed) || 1.0); } catch (e) {}
       }
-      if (scaleRange) scaleRange.value = String(prefs.scale);
-      if (scaleLabel) scaleLabel.textContent = `${prefs.scale}%`;
-      if (opacityRange) opacityRange.value = String(prefs.opacity ?? 95);
-      if (opacityLabel) opacityLabel.textContent = `${prefs.opacity ?? 95}%`;
-      if (bgOpacityRange) bgOpacityRange.value = String(prefs.bgOpacity ?? 75);
-      if (bgOpacityLabel) bgOpacityLabel.textContent = `${prefs.bgOpacity ?? 75}%`;
-      if (speedRange) speedRange.value = String(prefs.speed);
-      if (speedLabel) speedLabel.textContent = `${Number(prefs.speed).toFixed(1)}x`;
-      if (videoEl) {
-        try { videoEl.playbackRate = Number(prefs.speed) || 1.0; } catch (e) {}
-      }
+
+      updatePopoverSide();
     }
 
-    /* 마우스 & 터치 자유 드래그 이동 */
-    if (pipBox && screenBox) {
-      let dragging = false;
-      let startClientX = 0;
-      let startClientY = 0;
-      let startLeft = 0;
-      let startTop = 0;
-      let movedDistance = 0;
+    // 1) YouTube IFrame API 로드
+    if (document.getElementById('ytPlayer')) {
+      const tag = document.createElement('script');
+      tag.src = 'https://www.youtube.com/iframe_api';
+      document.head.appendChild(tag);
 
-      function beginDrag(clientX, clientY) {
-        const screenRect = screenBox.getBoundingClientRect();
-        const pipRect = pipBox.getBoundingClientRect();
-        startClientX = clientX;
-        startClientY = clientY;
-        startLeft = pipRect.left - screenRect.left;
-        startTop = pipRect.top - screenRect.top;
-        movedDistance = 0;
-        dragging = true;
-        pipBox.classList.add('is-dragging');
-      }
+      window.onYouTubeIframeAPIReady = () => {
+        ytPlayer = new YT.Player('ytPlayer', {
+          videoId: YOUTUBE_VIDEO_ID,
+          playerVars: {
+            rel: 0,
+            modestbranding: 1,
+            playsinline: 1
+          },
+          events: {
+            onStateChange: (event) => {
+              const svg = pipBox.querySelector('.human-avatar-svg');
+              if (event.data === YT.PlayerState.PLAYING) {
+                if (svg) svg.classList.add('is-signing');
+                startCueSync();
+              } else {
+                if (svg) svg.classList.remove('is-signing');
+                stopCueSync();
+              }
+            }
+          }
+        });
+      };
+    }
 
-      function moveDrag(clientX, clientY) {
-        if (!dragging) return;
-        const dx = clientX - startClientX;
-        const dy = clientY - startClientY;
-        movedDistance = Math.hypot(dx, dy);
+    function startCueSync() {
+      stopCueSync();
+      cueTimer = setInterval(() => {
+        if (!ytPlayer || typeof ytPlayer.getCurrentTime !== 'function') return;
+        const now = ytPlayer.getCurrentTime();
+        let activeCue = KSL_TIMELINE_CUES[0];
+        let cueIdx = 0;
+        KSL_TIMELINE_CUES.forEach((cue, i) => {
+          if (now >= cue.sec) {
+            activeCue = cue;
+            cueIdx = i;
+          }
+        });
 
-        const scaleFactor = (prefs.scale || 100) / 100;
-        const renderedWidth = pipBox.offsetWidth * scaleFactor;
-        const renderedHeight = pipBox.offsetHeight * scaleFactor;
-
-        const maxLeft = Math.max(0, screenBox.clientWidth - renderedWidth);
-        const maxTop = Math.max(0, screenBox.clientHeight - renderedHeight);
-
-        const nextLeft = Math.min(Math.max(0, startLeft + dx), maxLeft);
-        const nextTop = Math.min(Math.max(0, startTop + dy), maxTop);
-
-        prefs.position = 'custom';
-        prefs.customX = Math.round(nextLeft);
-        prefs.customY = Math.round(nextTop);
-        applyPipStyles(false);
-      }
-
-      function endDrag() {
-        if (!dragging) return;
-        dragging = false;
-        pipBox.classList.remove('is-dragging');
-        if (movedDistance > 3) {
-          suppressNextScreenClick = true;
+        const moods = ['smile', 'focus', 'emphasis'];
+        const nextMood = moods[cueIdx % moods.length];
+        if (nextMood !== currentMood) {
+          currentMood = nextMood;
+          applyAvatarCharacterTheme(pipBox, prefs.character, currentMood);
         }
+
+        const mainEl = document.getElementById('kslCaptionMain');
+        const glossEl = document.getElementById('kslCaptionGloss');
+        if (mainEl && mainEl.textContent !== activeCue.main) {
+          mainEl.textContent = activeCue.main;
+          if (glossEl) glossEl.textContent = activeCue.gloss;
+        }
+      }, 600);
+    }
+
+    function stopCueSync() {
+      if (cueTimer) {
+        clearInterval(cueTimer);
+        cueTimer = null;
       }
-
-      pipBox.addEventListener('mousedown', (e) => {
-        if (e.button !== 0) return;
-        e.preventDefault();
-        e.stopPropagation();
-        beginDrag(e.clientX, e.clientY);
-      });
-
-      document.addEventListener('mousemove', (e) => {
-        if (!dragging) return;
-        e.preventDefault();
-        moveDrag(e.clientX, e.clientY);
-      });
-
-      document.addEventListener('mouseup', () => {
-        endDrag();
-      });
-
-      pipBox.addEventListener('touchstart', (e) => {
-        if (!e.touches || !e.touches[0]) return;
-        e.stopPropagation();
-        beginDrag(e.touches[0].clientX, e.touches[0].clientY);
-      }, { passive: true });
-
-      document.addEventListener('touchmove', (e) => {
-        if (!dragging || !e.touches || !e.touches[0]) return;
-        moveDrag(e.touches[0].clientX, e.touches[0].clientY);
-      }, { passive: true });
-
-      document.addEventListener('touchend', () => {
-        endDrag();
-      });
-
-      pipBox.addEventListener('click', (e) => {
-        e.stopPropagation();
-      });
     }
 
-    if (pipToggle) {
-      pipToggle.addEventListener('click', () => {
-        prefs.enabled = !prefs.enabled;
-        applyPipStyles(false);
-      });
-    }
-    charBtns.forEach((btn) => {
+    // 2) 자유 드래그 이동 (Pointer Events)
+    let dragging = false;
+    let startX = 0;
+    let startY = 0;
+    let originLeft = 0;
+    let originTop = 0;
+
+    pipBox.addEventListener('pointerdown', (e) => {
+      if (prefs.locked) return;
+      if (e.target.closest('.pip-hover-toolbar') || e.target.closest('.pip-popover')) return;
+
+      dragging = true;
+      pipBox.setPointerCapture(e.pointerId);
+      const stageRect = stage.getBoundingClientRect();
+      const pipRect = pipBox.getBoundingClientRect();
+      originLeft = pipRect.left - stageRect.left;
+      originTop = pipRect.top - stageRect.top;
+      startX = e.clientX;
+      startY = e.clientY;
+    });
+
+    pipBox.addEventListener('pointermove', (e) => {
+      if (!dragging) return;
+      const stageRect = stage.getBoundingClientRect();
+      const maxLeft = Math.max(0, stageRect.width - pipBox.offsetWidth);
+      const maxTop = Math.max(0, stageRect.height - pipBox.offsetHeight);
+
+      const nextLeft = Math.min(Math.max(0, originLeft + (e.clientX - startX)), maxLeft);
+      const nextTop = Math.min(Math.max(0, originTop + (e.clientY - startY)), maxTop);
+
+      prefs.position = 'custom';
+      prefs.customX = Math.round(nextLeft);
+      prefs.customY = Math.round(nextTop);
+      applyPipStyles(false);
+    });
+
+    pipBox.addEventListener('pointerup', (e) => {
+      if (!dragging) return;
+      dragging = false;
+      pipBox.releasePointerCapture(e.pointerId);
+      savePrefs(prefs);
+    });
+
+    // 3) 호버 햄버거 메뉴 & 미니 팝오버 컨트롤
+    const popover = document.getElementById('pipPopover');
+    const btnMenu = document.getElementById('btnPipMenu');
+    const btnClosePopover = document.getElementById('btnClosePopover');
+    const btnPipClose = document.getElementById('btnPipClose');
+    const btnTogglePip = document.getElementById('btnTogglePip');
+
+    btnMenu?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      updatePopoverSide();
+      const isOpen = popover.classList.toggle('is-open');
+      pipBox.classList.toggle('menu-open', isOpen);
+      popover.setAttribute('aria-hidden', String(!isOpen));
+    });
+
+    btnClosePopover?.addEventListener('click', () => {
+      popover.classList.remove('is-open');
+      pipBox.classList.remove('menu-open');
+    });
+
+    btnPipClose?.addEventListener('click', () => {
+      prefs.enabled = false;
+      savePrefs(prefs);
+      applyPipStyles(false);
+    });
+
+    btnTogglePip?.addEventListener('click', () => {
+      prefs.enabled = !prefs.enabled;
+      savePrefs(prefs);
+      applyPipStyles(false);
+    });
+
+    document.querySelectorAll('.char-pill[data-char]').forEach((btn) => {
       btn.addEventListener('click', () => {
-        prefs.character = btn.getAttribute('data-char') || 'moa';
+        prefs.character = btn.dataset.char || 'moa';
         applyPipStyles(true);
+        savePrefs(prefs);
       });
     });
-    if (scaleRange) {
-      scaleRange.addEventListener('input', (e) => {
-        prefs.scale = Number(e.target.value);
-        applyPipStyles(false);
-      });
-    }
-    if (opacityRange) {
-      opacityRange.addEventListener('input', (e) => {
-        prefs.opacity = Number(e.target.value);
-        applyPipStyles(false);
-      });
-    }
-    if (bgOpacityRange) {
-      bgOpacityRange.addEventListener('input', (e) => {
-        prefs.bgOpacity = Number(e.target.value);
-        applyPipStyles(false);
-      });
-    }
-    if (speedRange) {
-      speedRange.addEventListener('input', (e) => {
-        prefs.speed = Number(e.target.value);
-        applyPipStyles(false);
-      });
-    }
-    if (saveBtn) {
-      saveBtn.addEventListener('click', () => {
-        savePrefs(prefs);
-        if (saveStatus) saveStatus.textContent = '✓ 캐릭터 및 수어 PIP 위치·설정값이 저장되었습니다.';
-      });
-    }
+
+    document.getElementById('rangeScale')?.addEventListener('input', (e) => {
+      prefs.scale = Number(e.target.value);
+      applyPipStyles(false);
+    });
+
+    document.getElementById('rangeAvatarOpacity')?.addEventListener('input', (e) => {
+      prefs.opacity = Number(e.target.value);
+      applyPipStyles(false);
+    });
+
+    document.getElementById('rangeBgOpacity')?.addEventListener('input', (e) => {
+      prefs.bgOpacity = Number(e.target.value);
+      applyPipStyles(false);
+    });
+
+    document.getElementById('rangeSpeed')?.addEventListener('input', (e) => {
+      prefs.speed = Number(e.target.value);
+      applyPipStyles(false);
+    });
+
+    document.getElementById('chkLockPosition')?.addEventListener('change', (e) => {
+      prefs.locked = e.target.checked;
+      savePrefs(prefs);
+    });
+
+    document.getElementById('btnSavePipPrefs')?.addEventListener('click', () => {
+      savePrefs(prefs);
+      const btn = document.getElementById('btnSavePipPrefs');
+      btn.textContent = '저장 완료 ✓';
+      setTimeout(() => {
+        btn.textContent = '현재 설정 저장';
+      }, 1400);
+    });
+
+    // 4) 실제 유튜브/넷플릭스 탭 위에 띄울 수 있는 독립 Document Picture-in-Picture 창 분리
+    document.getElementById('btnDetachPip')?.addEventListener('click', async () => {
+      if (!('documentPictureInPicture' in window)) {
+        alert('현재 브라우저는 독립 PIP 분리를 지원하지 않습니다. 최신 Chrome 또는 Edge 브라우저에서 실행해 주세요.');
+        return;
+      }
+
+      if (externalPipWindow && !externalPipWindow.closed) {
+        externalPipWindow.focus();
+        return;
+      }
+
+      try {
+        externalPipWindow = await window.documentPictureInPicture.requestWindow({
+          width: 240,
+          height: 260
+        });
+
+        const avatarHtml = buildSmoothAvatarSVG(prefs.character, currentMood);
+        const speedSec = (1 / (prefs.speed || 1.0)).toFixed(2);
+
+        externalPipWindow.document.body.innerHTML = `
+          <style>
+            body {
+              margin: 0;
+              background: #10131e;
+              color: #fff;
+              font-family: -apple-system, BlinkMacSystemFont, sans-serif;
+              display: flex;
+              flex-direction: column;
+              align-items: center;
+              justify-content: space-between;
+              height: 100vh;
+              overflow: hidden;
+              border: 1.5px solid #6c63ff;
+              box-sizing: border-box;
+            }
+            .top {
+              width: 100%;
+              padding: 6px 10px;
+              font-size: 11px;
+              background: rgba(108, 99, 255, 0.22);
+              display: flex;
+              justify-content: space-between;
+              box-sizing: border-box;
+            }
+            svg { width: 195px; height: 170px; }
+            .av-limb-left {
+              transform-origin: 71px 135px;
+              animation: l ${speedSec}s ease-in-out infinite alternate;
+            }
+            .av-limb-right {
+              transform-origin: 129px 135px;
+              animation: r ${speedSec}s ease-in-out infinite alternate;
+            }
+            @keyframes l {
+              0% { transform: translate(0, 0) rotate(0deg); }
+              100% { transform: translate(6px, -12px) rotate(8deg); }
+            }
+            @keyframes r {
+              0% { transform: translate(0, 0) rotate(0deg); }
+              100% { transform: translate(-6px, -12px) rotate(-8deg); }
+            }
+            .cap {
+              width: 100%;
+              padding: 6px 8px;
+              font-size: 11px;
+              text-align: center;
+              background: rgba(0, 0, 0, 0.55);
+              color: #d6d9ff;
+            }
+          </style>
+          <div class="top"><span>∞ MoA KSL PIP</span><span>실시간 통역</span></div>
+          ${avatarHtml}
+          <div class="cap">외부 OTT 탭 실시간 수어 오버레이</div>
+        `;
+      } catch (err) {
+        console.error('PIP 분리 실패:', err);
+      }
+    });
 
     applyPipStyles(true);
-
-    function formatSec(sec) {
-      const s = Math.max(0, Math.floor(sec || 0));
-      const m = String(Math.floor(s / 60)).padStart(2, '0');
-      const r = String(s % 60).padStart(2, '0');
-      return `${m}:${r}`;
-    }
-
-    function updateCueByTime(cur, dur) {
-      if (seekBar) seekBar.value = String((cur / dur) * 100);
-      if (timeText) timeText.textContent = `${formatSec(cur)} / ${formatSec(dur)}`;
-
-      const timeline = item.timeline || [];
-      let activeCue = timeline[0];
-      let cueIndex = 0;
-      for (let i = 0; i < timeline.length; i++) {
-        if (cur >= timeline[i].time) {
-          activeCue = timeline[i];
-          cueIndex = i;
-        }
-      }
-
-      const moods = ['smile', 'focus', 'emphasis', 'smile'];
-      const nextMood = moods[cueIndex % moods.length];
-      if (nextMood !== currentMood) {
-        currentMood = nextMood;
-        applyAvatarCharacterTheme(pipBox, prefs.character, currentMood);
-      }
-
-      if (activeCue) {
-        if (dialogueEl) dialogueEl.textContent = activeCue.dialogue;
-        if (glossEl) glossEl.textContent = activeCue.gloss;
-      }
-    }
-
-    if (videoEl) {
-      if (screenBox && item.poster) {
-        screenBox.style.backgroundImage = `linear-gradient(rgba(7,9,15,0.35), rgba(7,9,15,0.55)), url('${item.poster}')`;
-        screenBox.style.backgroundSize = 'cover';
-        screenBox.style.backgroundPosition = 'center';
-      }
-
-      const fallbackUrls = [
-        item.videoUrl,
-        'https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4',
-        'https://www.w3schools.com/html/mov_bbb.mp4'
-      ].filter(Boolean);
-
-      let urlIdx = 0;
-      let usingSimTimer = false;
-      let simPlaying = true;
-      let simTime = 0;
-      const simDuration = 15;
-
-      function startSimFallback() {
-        if (usingSimTimer) return;
-        usingSimTimer = true;
-        videoEl.style.display = 'none';
-        if (playPauseBtn) playPauseBtn.textContent = '❚❚ 일시정지';
-        setInterval(() => {
-          if (!simPlaying) return;
-          const rate = Number(prefs.speed) || 1.0;
-          simTime += 0.25 * rate;
-          if (simTime >= simDuration) simTime = 0;
-          updateCueByTime(simTime, simDuration);
-        }, 250);
-      }
-
-      function tryLoadVideo(idx) {
-        if (idx >= fallbackUrls.length) {
-          startSimFallback();
-          return;
-        }
-        videoEl.src = fallbackUrls[idx];
-        videoEl.load();
-        const playPromise = videoEl.play();
-        if (playPromise && typeof playPromise.then === 'function') {
-          playPromise.then(() => {
-            if (playPauseBtn) playPauseBtn.textContent = '❚❚ 일시정지';
-          }).catch(() => {
-            if (playPauseBtn) playPauseBtn.textContent = '▶ 재생';
-          });
-        }
-      }
-
-      videoEl.addEventListener('error', () => {
-        urlIdx += 1;
-        tryLoadVideo(urlIdx);
-      });
-
-      tryLoadVideo(0);
-
-      const togglePlay = (e) => {
-        if (suppressNextScreenClick) {
-          suppressNextScreenClick = false;
-          return;
-        }
-        if (e && pipBox && pipBox.contains(e.target)) return;
-
-        if (usingSimTimer) {
-          simPlaying = !simPlaying;
-          if (playPauseBtn) playPauseBtn.textContent = simPlaying ? '❚❚ 일시정지' : '▶ 재생';
-          return;
-        }
-        if (videoEl.paused) {
-          videoEl.play().then(() => {
-            if (playPauseBtn) playPauseBtn.textContent = '❚❚ 일시정지';
-          }).catch(() => {
-            startSimFallback();
-          });
-        } else {
-          videoEl.pause();
-          if (playPauseBtn) playPauseBtn.textContent = '▶ 재생';
-        }
-      };
-
-      if (screenBox) screenBox.addEventListener('click', togglePlay);
-      if (playPauseBtn) playPauseBtn.addEventListener('click', togglePlay);
-
-      videoEl.addEventListener('timeupdate', () => {
-        if (usingSimTimer) return;
-        const cur = videoEl.currentTime || 0;
-        const dur = (videoEl.duration && isFinite(videoEl.duration)) ? videoEl.duration : 15;
-        updateCueByTime(cur, dur);
-      });
-
-      if (seekBar) {
-        seekBar.addEventListener('input', (e) => {
-          const pct = Number(e.target.value) / 100;
-          if (usingSimTimer) {
-            simTime = pct * simDuration;
-            updateCueByTime(simTime, simDuration);
-            return;
-          }
-          const dur = (videoEl.duration && isFinite(videoEl.duration)) ? videoEl.duration : 15;
-          videoEl.currentTime = pct * dur;
-        });
-      }
-    }
   }
 
   /* 3. 멤버십 (pricing.html) */
