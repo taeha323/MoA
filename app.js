@@ -1,4 +1,4 @@
-/* app.js — MoA 전체 페이지 통합 인터랙션 (전체화면 전환 시 PIP 비율 좌표 동기화) */
+/* app.js — MoA 전체 페이지 통합 인터랙션 (PIP 플레이어 상단 헤더 '아바타 설정' 변경) */
 (function () {
   const PREFS_KEY = 'moa_pip_prefs_v5';
   const SUB_KEY = 'moa_pass_subscribed';
@@ -560,25 +560,15 @@
     if (!root) return;
 
     stripRealtimeText(root);
-    const panelHeadings = root.querySelectorAll('h2, h3');
-    panelHeadings.forEach((el) => {
-      if (el.textContent && el.textContent.includes('수어 아바타 개인화 컨트롤')) {
-        el.textContent = '아바타 설정';
-        const nextDesc = el.nextElementSibling;
-        if (nextDesc && nextDesc.tagName === 'P') {
-          nextDesc.style.display = 'none';
-        }
-      }
-    });
 
     const params = new URLSearchParams(window.location.search);
     const id = Number(params.get('id')) || 1;
     const contents = (window.MOA_DATA && window.MOA_DATA.contents) || [];
     const item = contents.find((c) => c.id === id) || contents[0] || {
-      title: '모아 (MoA) — 배리어프리 시네마 시연작',
+      title: '아바타 설정',
       platform: '모아',
       genre: 'MOA 오리지널 · 수어 시연',
-      summary: '공식 OTT 스트리밍 위에 AI 수어 아바타를 PIP로 동기화하는 MoA 핵심 시연 영상입니다.',
+      summary: '',
       poster: 'https://images.unsplash.com/photo-1536440136628-849c177e76a1?auto=format&fit=crop&w=1200&q=80'
     };
 
@@ -593,9 +583,10 @@
     const dialogueEl = document.getElementById('playerDialogue');
     const glossEl = document.getElementById('playerGloss');
 
-    if (titleEl) titleEl.textContent = item.title;
-    if (metaEl) metaEl.textContent = `${item.platform} · ${item.genre.replace(/실시간\s*/g, '')}`;
-    if (summaryEl) summaryEl.textContent = (item.summary || '').replace(/실시간\s*/g, '');
+    /* 상단 작품 정보('모아 · 미스터리 · 스릴러', '미드나잇 아카이브: 침묵의 기록', 설명 문장) 제거 후 '아바타 설정'으로 통일 */
+    if (metaEl) metaEl.style.display = 'none';
+    if (titleEl) titleEl.textContent = '아바타 설정';
+    if (summaryEl) summaryEl.style.display = 'none';
 
     const prefs = getPrefs();
     prefs.enabled = true;
@@ -959,7 +950,6 @@
     let ytPlayer = null;
     let cueTimer = null;
 
-    /* 현재 스테이지 크기와 PIP 배율에 따른 이동 가능 CSS 좌표 경계 계산 */
     function getPipBounds() {
       const stageRect = stage.getBoundingClientRect();
       const scaleRatio = (prefs.scale || 100) / 100;
@@ -976,7 +966,6 @@
       return { stageRect, minCssLeft, maxCssLeft, minCssTop, maxCssTop };
     }
 
-    /* 픽셀 좌표를 0~1 정규화 비율로 변환 저장 */
     function updateNormalizedPosition(cssLeft, cssTop) {
       const { minCssLeft, maxCssLeft, minCssTop, maxCssTop } = getPipBounds();
       const spanX = maxCssLeft - minCssLeft;
@@ -1127,7 +1116,6 @@
           ? '<polyline points="4 10 10 10 10 4"></polyline><line x1="10" y1="10" x2="3" y2="3"></line><polyline points="20 14 14 14 14 20"></polyline><line x1="14" y1="14" x2="21" y2="21"></line>'
           : '<polyline points="10 4 4 4 4 10"></polyline><line x1="4" y1="4" x2="10" y2="10"></line><polyline points="14 20 20 20 20 14"></polyline><line x1="20" y1="20" x2="14" y2="14"></line>';
       }
-      /* 전체화면 진입/해제 직후 레이아웃 안정화 시점에 비율 좌표 재계산 */
       requestAnimationFrame(() => applyPipStyles(false));
       setTimeout(() => applyPipStyles(false), 120);
     }
