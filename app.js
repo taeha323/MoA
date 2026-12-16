@@ -1,11 +1,12 @@
-/* app.js — MoA 전체 페이지 통합 인터랙션 (Supabase DB contents 연동 + 인페이지 유튜브/영상 시연 모달) */
+/* app.js — MoA 전체 페이지 통합 인터랙션 (Supabase DB contents 연동 + YouTube 와이드 플레이어 연결) */
 (function () {
   const PREFS_KEY = 'moa_pip_prefs_v5';
   const SUB_KEY = 'moa_pass_subscribed';
   const PROFILE_KEY = 'moa_user_profile_v1';
   const POSTS_KEY = 'moa_community_posts_v2';
   const VOTES_KEY = 'moa_post_votes_v1';
-  const YOUTUBE_VIDEO_ID = '3baTA3lOho4';
+  const DEFAULT_YOUTUBE_ID = '3baTA3lOho4';
+  const ACTIVE_YOUTUBE_ID = new URLSearchParams(window.location.search).get('v') || DEFAULT_YOUTUBE_ID;
 
   /* 4종 투명 PNG AI 수어 아바타 메타데이터 (여성 2명 + 남성 2명) */
   const AVATAR_META = {
@@ -479,19 +480,28 @@
     return match ? match[1] : '';
   }
 
-  /* 모아 오리지널 또는 유튜브 시연 콘텐츠인지 판별 */
+  /* 모아 오리지널 콘텐츠인지 판별 (YouTube는 제외하고 전용 와이드 플레이어 youtube.html로 연결) */
   function isMoaOriginalItem(item) {
     if (!item) return false;
     return (
       item.platform === '모아' ||
-      Boolean(item.isDemo) ||
-      Boolean(extractYoutubeId(item.youtubeId || item.videoUrl)) ||
+      Boolean(item.isDemo && item.platform !== 'YouTube') ||
       (item.demoUrl && item.demoUrl.includes('player.html')) ||
       (item.officialUrl && item.officialUrl.includes('player.html'))
     );
   }
 
-  /* player.html로 이동하지 않고 현재 화면에서 바로 여는 작품 시연 모달 (유튜브/영상 모두 지원) */
+  /* 카드 클릭 시 이동할 최종 주소 계산 */
+  function resolveItemHref(item) {
+    if (!item) return '#';
+    const ytId = extractYoutubeId(item.youtubeId || item.videoUrl || item.officialUrl);
+    if (item.platform === 'YouTube' && ytId) {
+      return `youtube.html?v=${encodeURIComponent(ytId)}`;
+    }
+    return item.officialUrl || '#';
+  }
+
+  /* player.html로 이동하지 않고 현재 화면에서 바로 여는 모아 오리지널 시연 모달 */
   function openMoaOriginalModal(item) {
     if (!item) return;
     injectAvatarMotionStyles();
@@ -502,14 +512,6 @@
     const prefs = getPrefs();
     const cleanSummary = (item.summary || '').replace(/실시간\s*/g, '');
     const cleanGenre = (item.genre || '').replace(/실시간\s*/g, '');
-    const ytId = extractYoutubeId(item.youtubeId || item.videoUrl || item.officialUrl);
-
-    let mediaHtml = '';
-    if (ytId) {
-      mediaHtml = `<iframe src="https://www.youtube.com/embed/${ytId}?autoplay=1&rel=0&playsinline=1" title="${item.title}" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen style="position:absolute; inset:0; width:100%; height:100%; border:0; z-index:1;"></iframe>`;
-    } else if (item.videoUrl) {
-      mediaHtml = `<video src="${item.videoUrl}" autoplay controls loop playsinline style="position:absolute; inset:0; width:100%; height:100%; object-fit:cover; z-index:1;"></video>`;
-    }
 
     const backdrop = document.createElement('div');
     backdrop.id = 'moaOriginalModalBackdrop';
@@ -524,9 +526,9 @@
           <button type="button" class="moa-original-modal-close" aria-label="닫기">✕</button>
         </div>
         <div class="moa-original-modal-stage" style="background-image: linear-gradient(rgba(7,9,15,0.28), rgba(7,9,15,0.65)), url('${item.poster}');">
-          ${mediaHtml}
-          <div class="moa-original-modal-caption" style="pointer-events:none;">
-            <div style="font-size:11px; font-weight:700; color:#a5b4fc; margin-bottom:4px;">KSL 수어 지원 · ${AVATAR_META[prefs.character]?.name || '모아'} 아바타 통역 중</div>
+          ${item.videoUrl ? `<video src="${item.videoUrl}" autoplay loop muted playsinline></video>` : ''}
+          <div class="moa-original-modal-caption">
+            <div style="font-size:11px; font-weight:700; color:#a5b4fc; margin-bottom:4px;">KSL 수어 지원 · ${AVATAR_META[prefs.character]?.name || '모아'} 아바타 동기화 중</div>
             <div>${cleanSummary}</div>
           </div>
           <div id="moaPreviewModalPip" class="pip-widget"></div>
@@ -616,9 +618,15 @@
             openMoaOriginalModal(item);
           };
         } else {
-          heroWatchBtn.href = item.officialUrl;
-          heroWatchBtn.target = '_blank';
-          heroWatchBtn.rel = 'noopener noreferrer';
+          const targetHref = resolveItemHref(item);
+          heroWatchBtn.href = targetHref;
+          if (targetHref.startsWith('youtube.html')) {
+            heroWatchBtn.removeAttribute('target');
+            heroWatchBtn.removeAttribute('rel');
+          } else {
+            heroWatchBtn.target = '_blank';
+            heroWatchBtn.rel = 'noopener noreferrer';
+          }
           heroWatchBtn.onclick = null;
         }
       }
@@ -685,9 +693,12 @@
 
       grid.innerHTML = filtered.map((item) => {
         const isMoaItem = isMoaOriginalItem(item);
+        const targetHref = resolveItemHref(item);
         const linkAttrs = isMoaItem
           ? `href="#" data-moa-modal-id="${item.id}"`
-          : `href="${item.officialUrl}" target="_blank" rel="noopener noreferrer"`;
+          : (targetHref.startsWith('youtube.html')
+              ? `href="${targetHref}"`
+              : `href="${targetHref}" target="_blank" rel="noopener noreferrer"`);
 
         const cleanSummary = (item.summary || '').replace(/실시간\s*/g, '');
         const subInfoHtml = item.platform === 'YouTube'
@@ -1173,7 +1184,7 @@
 
     syncYoutubeOEmbedMetadata(() => {
       const contents = (window.MOA_DATA && Array.isArray(window.MOA_DATA.contents)) ? window.MOA_DATA.contents : [];
-      const ytItem = contents.find((c) => c.youtubeId === YOUTUBE_VIDEO_ID);
+      const ytItem = contents.find((c) => c.youtubeId === ACTIVE_YOUTUBE_ID);
       const headingEl = document.querySelector('#youtubePlayerRoot h1');
       const subEl = document.querySelector('#youtubePlayerRoot p');
       if (ytItem && headingEl) headingEl.textContent = ytItem.title;
@@ -1320,7 +1331,7 @@
 
       window.onYouTubeIframeAPIReady = () => {
         ytPlayer = new YT.Player('ytPlayer', {
-          videoId: YOUTUBE_VIDEO_ID,
+          videoId: ACTIVE_YOUTUBE_ID,
           playerVars: {
             rel: 0,
             modestbranding: 1,
