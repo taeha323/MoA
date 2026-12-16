@@ -1,4 +1,4 @@
-/* app.js — MoA 전체 페이지 통합 인터랙션 (모아 작품 2종 클릭 시 player.html 이동 차단 및 전용 시연 모달 실행) */
+/* app.js — MoA 전체 페이지 통합 인터랙션 (Supabase DB contents 연동 + 인페이지 유튜브/영상 시연 모달) */
 (function () {
   const PREFS_KEY = 'moa_pip_prefs_v5';
   const SUB_KEY = 'moa_pass_subscribed';
@@ -470,18 +470,28 @@
     }
   }
 
-  /* 모아 오리지널 콘텐츠인지 판별 (player.html 이동 차단 대상) */
+  /* 유튜브 링크나 ID에서 순수 11자리 영상 ID 추출 */
+  function extractYoutubeId(input) {
+    if (!input) return '';
+    const str = String(input).trim();
+    if (/^[a-zA-Z0-9_-]{11}$/.test(str)) return str;
+    const match = str.match(/(?:youtu\.be\/|youtube\.com\/(?:watch\?v=|embed\/|shorts\/))([a-zA-Z0-9_-]{11})/);
+    return match ? match[1] : '';
+  }
+
+  /* 모아 오리지널 또는 유튜브 시연 콘텐츠인지 판별 */
   function isMoaOriginalItem(item) {
     if (!item) return false;
     return (
       item.platform === '모아' ||
       Boolean(item.isDemo) ||
+      Boolean(extractYoutubeId(item.youtubeId || item.videoUrl)) ||
       (item.demoUrl && item.demoUrl.includes('player.html')) ||
       (item.officialUrl && item.officialUrl.includes('player.html'))
     );
   }
 
-  /* player.html로 이동하지 않고 현재 화면에서 바로 여는 모아 작품 시연 모달 */
+  /* player.html로 이동하지 않고 현재 화면에서 바로 여는 작품 시연 모달 (유튜브/영상 모두 지원) */
   function openMoaOriginalModal(item) {
     if (!item) return;
     injectAvatarMotionStyles();
@@ -492,6 +502,14 @@
     const prefs = getPrefs();
     const cleanSummary = (item.summary || '').replace(/실시간\s*/g, '');
     const cleanGenre = (item.genre || '').replace(/실시간\s*/g, '');
+    const ytId = extractYoutubeId(item.youtubeId || item.videoUrl || item.officialUrl);
+
+    let mediaHtml = '';
+    if (ytId) {
+      mediaHtml = `<iframe src="https://www.youtube.com/embed/${ytId}?autoplay=1&rel=0&playsinline=1" title="${item.title}" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen style="position:absolute; inset:0; width:100%; height:100%; border:0; z-index:1;"></iframe>`;
+    } else if (item.videoUrl) {
+      mediaHtml = `<video src="${item.videoUrl}" autoplay controls loop playsinline style="position:absolute; inset:0; width:100%; height:100%; object-fit:cover; z-index:1;"></video>`;
+    }
 
     const backdrop = document.createElement('div');
     backdrop.id = 'moaOriginalModalBackdrop';
@@ -506,9 +524,9 @@
           <button type="button" class="moa-original-modal-close" aria-label="닫기">✕</button>
         </div>
         <div class="moa-original-modal-stage" style="background-image: linear-gradient(rgba(7,9,15,0.28), rgba(7,9,15,0.65)), url('${item.poster}');">
-          ${item.videoUrl ? `<video src="${item.videoUrl}" autoplay loop muted playsinline></video>` : ''}
-          <div class="moa-original-modal-caption">
-            <div style="font-size:11px; font-weight:700; color:#a5b4fc; margin-bottom:4px;">KSL 수어 지원 · ${AVATAR_META[prefs.character]?.name || '모아'} 아바타 동기화 중</div>
+          ${mediaHtml}
+          <div class="moa-original-modal-caption" style="pointer-events:none;">
+            <div style="font-size:11px; font-weight:700; color:#a5b4fc; margin-bottom:4px;">KSL 수어 지원 · ${AVATAR_META[prefs.character]?.name || '모아'} 아바타 통역 중</div>
             <div>${cleanSummary}</div>
           </div>
           <div id="moaPreviewModalPip" class="pip-widget"></div>
@@ -535,7 +553,7 @@
     }
   }
 
-  /* 1. 메인 홈 (index.html) */
+  /* 1. 메인 홈 (index.html) — Supabase DB contents 테이블 실시간 연동 */
   function initHome() {
     const grid = document.getElementById('catalogPageGrid');
     const heroBg = document.getElementById('heroBg');
@@ -553,11 +571,10 @@
       applyAvatarCharacterTheme(heroPip, prefs.character, 'smile');
     }
 
-    const allContents = (window.MOA_DATA && Array.isArray(window.MOA_DATA.contents))
-      ? window.MOA_DATA.contents
+    let allContents = (window.MOA_DATA && Array.isArray(window.MOA_DATA.contents))
+      ? [...window.MOA_DATA.contents]
       : [];
 
-    const heroSlides = allContents.slice(0, 5);
     const heroPlatform = document.getElementById('heroPlatform');
     const heroGenre = document.getElementById('heroGenre');
     const heroTitle = document.getElementById('heroTitle');
@@ -568,7 +585,12 @@
     let slideIdx = 0;
     let slideTimer = null;
 
+    function getHeroSlides() {
+      return allContents.slice(0, 5);
+    }
+
     function renderHero(idx) {
+      const heroSlides = getHeroSlides();
       if (!heroSlides.length) return;
       const item = heroSlides[idx % heroSlides.length];
       if (heroBg) heroBg.style.backgroundImage = `url('${item.poster}')`;
@@ -608,21 +630,25 @@
       }
     }
 
-    if (heroDots && heroSlides.length) {
-      heroDots.innerHTML = heroSlides
-        .map((_, i) => `<button type="button" class="hero-dot ${i === 0 ? 'active' : ''}" aria-label="슬라이드 ${i + 1}"></button>`)
-        .join('');
-      heroDots.querySelectorAll('.hero-dot').forEach((dot, i) => {
-        dot.addEventListener('click', () => {
-          slideIdx = i;
-          renderHero(slideIdx);
-          restartSlider();
+    function rebuildHeroDots() {
+      const heroSlides = getHeroSlides();
+      if (heroDots && heroSlides.length) {
+        heroDots.innerHTML = heroSlides
+          .map((_, i) => `<button type="button" class="hero-dot ${i === 0 ? 'active' : ''}" aria-label="슬라이드 ${i + 1}"></button>`)
+          .join('');
+        heroDots.querySelectorAll('.hero-dot').forEach((dot, i) => {
+          dot.addEventListener('click', () => {
+            slideIdx = i;
+            renderHero(slideIdx);
+            restartSlider();
+          });
         });
-      });
+      }
     }
 
     function restartSlider() {
       if (slideTimer) clearInterval(slideTimer);
+      const heroSlides = getHeroSlides();
       if (heroSlides.length > 1) {
         slideTimer = setInterval(() => {
           slideIdx = (slideIdx + 1) % heroSlides.length;
@@ -630,9 +656,6 @@
         }, 4000);
       }
     }
-
-    renderHero(0);
-    restartSlider();
 
     let currentPlatform = 'ALL';
     let currentQuery = '';
@@ -645,9 +668,9 @@
       const filtered = allContents.filter((item) => {
         const matchPlatform = currentPlatform === 'ALL' || item.platform === currentPlatform;
         const matchQuery = !q ||
-          item.title.toLowerCase().includes(q) ||
-          item.genre.toLowerCase().includes(q) ||
-          item.platform.toLowerCase().includes(q) ||
+          (item.title || '').toLowerCase().includes(q) ||
+          (item.genre || '').toLowerCase().includes(q) ||
+          (item.platform || '').toLowerCase().includes(q) ||
           (item.channelName && item.channelName.toLowerCase().includes(q));
         return matchPlatform && matchQuery;
       });
@@ -692,8 +715,8 @@
       grid.querySelectorAll('a[data-moa-modal-id]').forEach((cardEl) => {
         cardEl.addEventListener('click', (e) => {
           e.preventDefault();
-          const targetId = Number(cardEl.getAttribute('data-moa-modal-id'));
-          const targetItem = allContents.find((c) => c.id === targetId);
+          const targetId = cardEl.getAttribute('data-moa-modal-id');
+          const targetItem = allContents.find((c) => String(c.id) === String(targetId));
           if (targetItem) openMoaOriginalModal(targetItem);
         });
       });
@@ -715,11 +738,57 @@
       });
     }
 
+    rebuildHeroDots();
+    renderHero(0);
+    restartSlider();
     renderGrid();
 
-    syncYoutubeOEmbedMetadata(() => {
-      renderHero(slideIdx);
-      renderGrid();
+    /* Supabase contents 테이블에서 데이터 불러오기 */
+    async function loadFromSupabaseContents() {
+      const sb = window.moaSupabase || window.supabaseClient || window._supabase;
+      if (!sb || typeof sb.from !== 'function') return;
+
+      try {
+        const { data, error } = await sb
+          .from('contents')
+          .select('*')
+          .order('created_at', { ascending: false });
+
+        if (!error && Array.isArray(data) && data.length > 0) {
+          const dbItems = data.map((row) => ({
+            id: row.id,
+            title: row.title,
+            platform: row.platform || 'YouTube',
+            genre: row.genre || '큐레이션',
+            year: row.year || 2026,
+            duration: row.duration || '',
+            summary: row.summary || '',
+            poster: row.poster || (row.youtube_id ? `https://img.youtube.com/vi/${row.youtube_id}/maxresdefault.jpg` : ''),
+            officialUrl: row.official_url || '',
+            videoUrl: row.video_url || '',
+            youtubeId: row.youtube_id || '',
+            channelName: row.channel_name || '',
+            isDemo: Boolean(row.is_demo)
+          }));
+
+          allContents = [...dbItems, ...allContents];
+          if (window.MOA_DATA) window.MOA_DATA.contents = allContents;
+          slideIdx = 0;
+          rebuildHeroDots();
+          renderHero(0);
+          restartSlider();
+          renderGrid();
+        }
+      } catch (err) {
+        console.warn('Supabase contents 로드 대기:', err);
+      }
+    }
+
+    loadFromSupabaseContents().then(() => {
+      syncYoutubeOEmbedMetadata(() => {
+        renderHero(slideIdx);
+        renderGrid();
+      });
     });
   }
 
