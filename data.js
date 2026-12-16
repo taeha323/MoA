@@ -26,30 +26,28 @@ window.MOA_DATA = {
       poster: 'https://img.youtube.com/vi/SE_H0yqDjws/maxresdefault.jpg',
       summary: '제주에서 태어난 반항아 애순이와 팔불출 무쇠 관식이의 모험 가득한 일생을 사계절로 풀어낸 드라마.'
     },
+   {
+  id: 4,
+  title: '피의 게임 3',
+  platform: 'Wavve',
+  genre: '서바이벌 · 두뇌게임',
+  year: 2024,
+  duration: '14부작',
+  summary: '서바이벌 레전드들과 신예들이 지킬 것인가 뺏을 것인가를 두고 벌이는 생존 지능 서바이벌.',
+  poster: 'https://img.youtube.com/vi/6SKJ7X3HgTQ/maxresdefault.jpg',
+  officialUrl: 'https://www.wavve.com/'
+}
     {
-      id: 3,
-      title: '선재 업고 튀어',
-      platform: 'TVING',
-      genre: '판타지 · 로맨스',
-      year: 2024,
-      duration: '16부작',
-      isDemo: false,
-      officialUrl: 'https://www.tving.com',
-      poster: 'https://img.youtube.com/vi/wypsnoTC7Uo/maxresdefault.jpg',
-      summary: '삶의 의지를 놓아버린 순간, 자신을 살게 해줬던 유명 아티스트를 살리기 위해 열아홉 살로 돌아간 타임슬립 로맨스.'
-    },
-    {
-      id: 4,
-      title: '약한영웅 Class 1',
-      platform: 'Wavve',
-      genre: '액션 · 학원',
-      year: 2022,
-      duration: '8부작',
-      isDemo: false,
-      officialUrl: 'https://www.wavve.com',
-      poster: 'https://img.youtube.com/vi/0y5HvwJ8RrQ/maxresdefault.jpg',
-      summary: '겉보기에는 연약해 보이는 상위 1% 모범생이 타고난 두뇌와 도구로 학교 안팎의 폭력에 맞서 나가는 액션 성장 드라마.'
-    },
+  id: 3,
+  title: '피라미드 게임',
+  platform: 'TVING',
+  genre: '스릴러 · 학원',
+  year: 2024,
+  duration: '10부작',
+  summary: '한 달에 한 번 비밀투표로 왕따를 뽑는 백연여고 2학년 5반에서 학생들이 가해자와 피해자, 방관자로 나뉘어 점차 폭력에 빠져드는 잔혹한 서바이벌 서열 전쟁.',
+  poster: 'https://img.youtube.com/vi/2VxvTIJM0qo/maxresdefault.jpg',
+  officialUrl: 'https://www.tving.com/'
+}
     {
       id: 5,
       title: '무빙',
