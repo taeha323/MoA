@@ -1,6 +1,6 @@
 /* app.js — MoA 전체 페이지 통합 인터랙션 (Supabase DB contents 연동 + YouTube 와이드 플레이어 연결) */
 (function () {
-  const PREFS_KEY = 'moa_pip_prefs_v5';
+  const PREFS_KEY = 'moa_pip_prefs_v6';
   const SUB_KEY = 'moa_pass_subscribed';
   const PROFILE_KEY = 'moa_user_profile_v1';
   const POSTS_KEY = 'moa_community_posts_v2';
@@ -56,12 +56,13 @@
     }
   };
 
+  /* 투명도 기준: 0% = 가장 선명, 100% = 가장 투명 */
   const DEFAULT_PREFS = {
     enabled: true,
     character: 'moa',
     scale: 100,
-    opacity: 95,
-    bgOpacity: 75,
+    opacity: 5,
+    bgOpacity: 25,
     position: 'bottom-right',
     customX: null,
     customY: null,
@@ -70,6 +71,14 @@
     locked: false,
     speed: 1.0
   };
+
+  function transparencyToAlpha(transparencyPercent, fallbackPercent) {
+    const raw = transparencyPercent !== undefined && transparencyPercent !== null
+      ? Number(transparencyPercent)
+      : fallbackPercent;
+    const clamped = Math.min(100, Math.max(0, isNaN(raw) ? fallbackPercent : raw));
+    return (100 - clamped) / 100;
+  }
 
   function getPrefs() {
     try {
@@ -546,8 +555,8 @@
 
     const modalPip = document.getElementById('moaPreviewModalPip');
     if (modalPip) {
-      const bgAlpha = (prefs.bgOpacity !== undefined ? prefs.bgOpacity : 75) / 100;
-      const avAlpha = (prefs.opacity !== undefined ? prefs.opacity : 95) / 100;
+      const bgAlpha = transparencyToAlpha(prefs.bgOpacity, 25);
+      const avAlpha = transparencyToAlpha(prefs.opacity, 5);
       modalPip.style.setProperty('--pip-bg-alpha', String(bgAlpha));
       modalPip.style.setProperty('--pip-avatar-alpha', String(avAlpha));
       modalPip.style.setProperty('--sign-speed', String(Number(prefs.speed) || 1.0));
@@ -564,8 +573,8 @@
     const prefs = getPrefs();
     const heroPip = document.querySelector('#ottHeroSection .pip-widget');
     if (heroPip) {
-      const bgAlpha = (prefs.bgOpacity !== undefined ? prefs.bgOpacity : 75) / 100;
-      const avAlpha = (prefs.opacity !== undefined ? prefs.opacity : 95) / 100;
+      const bgAlpha = transparencyToAlpha(prefs.bgOpacity, 25);
+      const avAlpha = transparencyToAlpha(prefs.opacity, 5);
       heroPip.style.setProperty('--pip-bg-alpha', String(bgAlpha));
       heroPip.style.setProperty('--pip-avatar-alpha', String(avAlpha));
       heroPip.style.overflow = 'hidden';
@@ -888,6 +897,21 @@
         pipBox.style.top = `${prefs.customY}px`;
         pipBox.style.right = 'auto';
         pipBox.style.bottom = 'auto';
+      } else if (prefs.position === 'top-left') {
+        pipBox.style.left = '18px';
+        pipBox.style.top = '18px';
+        pipBox.style.right = 'auto';
+        pipBox.style.bottom = 'auto';
+      } else if (prefs.position === 'top-right') {
+        pipBox.style.left = 'auto';
+        pipBox.style.top = '18px';
+        pipBox.style.right = '18px';
+        pipBox.style.bottom = 'auto';
+      } else if (prefs.position === 'bottom-left') {
+        pipBox.style.left = '18px';
+        pipBox.style.top = 'auto';
+        pipBox.style.right = 'auto';
+        pipBox.style.bottom = '64px';
       } else {
         pipBox.style.left = 'auto';
         pipBox.style.top = 'auto';
@@ -895,8 +919,8 @@
         pipBox.style.bottom = '64px';
       }
 
-      const bgAlpha = (prefs.bgOpacity ?? 75) / 100;
-      const avAlpha = (prefs.opacity ?? 95) / 100;
+      const bgAlpha = transparencyToAlpha(prefs.bgOpacity, 25);
+      const avAlpha = transparencyToAlpha(prefs.opacity, 5);
 
       pipBox.style.transform = `scale(${prefs.scale / 100})`;
       pipBox.style.setProperty('--pip-avatar-alpha', String(avAlpha));
@@ -919,10 +943,10 @@
       }
       if (scaleRange) scaleRange.value = String(prefs.scale);
       if (scaleLabel) scaleLabel.textContent = `${prefs.scale}%`;
-      if (opacityRange) opacityRange.value = String(prefs.opacity ?? 95);
-      if (opacityLabel) opacityLabel.textContent = `${prefs.opacity ?? 95}%`;
-      if (bgOpacityRange) bgOpacityRange.value = String(prefs.bgOpacity ?? 75);
-      if (bgOpacityLabel) bgOpacityLabel.textContent = `${prefs.bgOpacity ?? 75}%`;
+      if (opacityRange) opacityRange.value = String(prefs.opacity ?? 5);
+      if (opacityLabel) opacityLabel.textContent = `${prefs.opacity ?? 5}%`;
+      if (bgOpacityRange) bgOpacityRange.value = String(prefs.bgOpacity ?? 25);
+      if (bgOpacityLabel) bgOpacityLabel.textContent = `${prefs.bgOpacity ?? 25}%`;
       if (speedRange) speedRange.value = String(prefs.speed);
       if (speedLabel) speedLabel.textContent = `${Number(prefs.speed).toFixed(1)}x`;
       if (videoEl) {
@@ -1211,7 +1235,7 @@
       const minCssTop = 0;
       const maxCssTop = Math.max(0, stageRect.height - scaledH);
 
-      return { stageRect, minCssLeft, maxCssLeft, minCssTop, maxCssTop };
+      return { stageRect, baseW, baseH, scaledW, scaledH, minCssLeft, maxCssLeft, minCssTop, maxCssTop };
     }
 
     function updateNormalizedPosition(cssLeft, cssTop) {
@@ -1235,8 +1259,8 @@
     function applyPipStyles(forceRebuildAvatar) {
       const rootEl = document.documentElement;
       const scaleRatio = (prefs.scale || 100) / 100;
-      const bgAlpha = (prefs.bgOpacity ?? 75) / 100;
-      const avAlpha = (prefs.opacity ?? 95) / 100;
+      const bgAlpha = transparencyToAlpha(prefs.bgOpacity, 25);
+      const avAlpha = transparencyToAlpha(prefs.opacity, 5);
 
       rootEl.style.setProperty('--pip-scale', scaleRatio.toFixed(2));
       rootEl.style.setProperty('--pip-avatar-opacity', avAlpha.toFixed(2));
@@ -1250,8 +1274,9 @@
       pipBox.classList.toggle('is-hidden', !prefs.enabled);
       pipBox.classList.toggle('bg-transparent', bgAlpha <= 0.05);
 
+      const { baseW, baseH, scaledW, scaledH, minCssLeft, maxCssLeft, minCssTop, maxCssTop } = getPipBounds();
+
       if (prefs.position === 'custom') {
-        const { minCssLeft, maxCssLeft, minCssTop, maxCssTop } = getPipBounds();
         let targetLeft;
         let targetTop;
 
@@ -1272,11 +1297,30 @@
           pipBox.style.top = `${clampedTop}px`;
           updateNormalizedPosition(clampedLeft, clampedTop);
         }
+      } else if (prefs.position === 'top-left') {
+        const leftPx = Math.round(20 + Math.max(0, scaledW - baseW));
+        pipBox.style.left = `${leftPx}px`;
+        pipBox.style.top = '20px';
+        pipBox.style.right = 'auto';
+        pipBox.style.bottom = 'auto';
+      } else if (prefs.position === 'top-right') {
+        pipBox.style.left = 'auto';
+        pipBox.style.top = '20px';
+        pipBox.style.right = '20px';
+        pipBox.style.bottom = 'auto';
+      } else if (prefs.position === 'bottom-left') {
+        const leftPx = Math.round(20 + Math.max(0, scaledW - baseW));
+        const bottomPx = Math.round(56 + Math.max(0, scaledH - baseH));
+        pipBox.style.left = `${leftPx}px`;
+        pipBox.style.top = 'auto';
+        pipBox.style.right = 'auto';
+        pipBox.style.bottom = `${bottomPx}px`;
       } else {
+        const bottomPx = Math.round(56 + Math.max(0, scaledH - baseH));
         pipBox.style.left = 'auto';
         pipBox.style.top = 'auto';
         pipBox.style.right = '20px';
-        pipBox.style.bottom = '56px';
+        pipBox.style.bottom = `${bottomPx}px`;
       }
 
       if (forceRebuildAvatar) {
@@ -1891,7 +1935,11 @@
     if (roleInput) roleInput.value = profile.role;
     if (charInput) charInput.value = prefs.character || 'moa';
     if (scaleInput) scaleInput.value = String(prefs.scale);
-    if (opacityInput) opacityInput.value = String(prefs.opacity);
+    if (opacityInput) {
+      opacityInput.min = '0';
+      opacityInput.max = '100';
+      opacityInput.value = String(prefs.bgOpacity ?? 25);
+    }
     if (posInput) posInput.value = prefs.position === 'custom' ? 'bottom-right' : prefs.position;
     if (speedInput) speedInput.value = String(prefs.speed);
 
@@ -1905,11 +1953,13 @@
           }));
         } catch (err) {}
 
+        const parsedBgTransparency = opacityInput ? Number(opacityInput.value) : 25;
+
         savePrefs(Object.assign({}, prefs, {
           enabled: true,
           character: (charInput ? charInput.value : 'moa') || 'moa',
           scale: Number(scaleInput ? scaleInput.value : 100) || 100,
-          opacity: Number(opacityInput ? opacityInput.value : 95) || 95,
+          bgOpacity: isNaN(parsedBgTransparency) ? 25 : parsedBgTransparency,
           position: (posInput ? posInput.value : 'bottom-right') || 'bottom-right',
           customX: null,
           customY: null,
