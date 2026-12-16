@@ -184,8 +184,12 @@
       }
 
       if (typeof data.is_subscribed === 'boolean') {
-        localStorage.setItem(SUB_KEY, data.is_subscribed ? 'true' : 'false');
-        applyMembershipAdState();
+        if (!data.is_subscribed && isSubscribed()) {
+          await syncProfileToSupabase({ is_subscribed: true });
+        } else {
+          localStorage.setItem(SUB_KEY, data.is_subscribed ? 'true' : 'false');
+          applyMembershipAdState();
+        }
       }
 
       if (data.pip_prefs && typeof data.pip_prefs === 'object') {
@@ -1864,15 +1868,34 @@
       } else {
         if (btn) {
           btn.textContent = 'MoA Pass 결제하기 (월 3,990원)';
-          btn.href = 'checkout.html';
+          btn.href = '#';
         }
         if (msg) msg.textContent = '';
         if (cancelBtn) cancelBtn.style.display = 'none';
       }
     }
 
+    btn?.addEventListener('click', async (e) => {
+      if (isSubscribed()) return;
+      e.preventDefault();
+
+      btn.textContent = '구독 처리 중...';
+      localStorage.setItem(SUB_KEY, 'true');
+      applyMembershipAdState();
+
+      const synced = await syncProfileToSupabase({ is_subscribed: true });
+      sync();
+
+      if (msg) {
+        msg.textContent = synced
+          ? '✓ MoA Pass 구독이 완료되었습니다! (계정 DB 동기화 완료)'
+          : '✓ MoA Pass 구독이 활성화되었습니다.';
+      }
+    });
+
     cancelBtn?.addEventListener('click', async () => {
       localStorage.setItem(SUB_KEY, 'false');
+      applyMembershipAdState();
       await syncProfileToSupabase({ is_subscribed: false });
       sync();
     });
