@@ -1,4 +1,4 @@
-/* app.js — MoA 전체 페이지 통합 인터랙션 (Supabase DB contents + posts + profiles 연동) */
+/* app.js — MoA 전체 페이지 통합 인터랙션 (Supabase DB contents + posts + profiles + ads 연동) */
 (function () {
   const PREFS_KEY = 'moa_pip_prefs_v6';
   const SUB_KEY = 'moa_pass_subscribed';
@@ -238,6 +238,83 @@
     if (sub && typeof window.__moaClosePopupAd === 'function') {
       window.__moaClosePopupAd(true);
     }
+  }
+
+  /* Supabase ads 테이블에서 활성 광고 불러오기 */
+  async function fetchActiveAdsFromSupabase() {
+    const sb = getSupabaseClient();
+    if (!sb) return [];
+
+    try {
+      const { data, error } = await sb
+        .from('ads')
+        .select('*')
+        .eq('is_active', true)
+        .order('sort_order', { ascending: true })
+        .order('id', { ascending: false });
+
+      if (error || !Array.isArray(data)) return [];
+      return data;
+    } catch (e) {
+      console.warn('Supabase ads 로드 대기:', e);
+      return [];
+    }
+  }
+
+  /* 메인 화면 좌·우 사이드 광고 배너에 DB 광고 적용 */
+  function renderSideAdsFromDb(ads) {
+    const rails = document.querySelectorAll('.side-ad-rail');
+    if (!rails.length || !Array.isArray(ads) || !ads.length) return;
+
+    const leftAd =
+      ads.find((a) => a.placement === 'side_left') ||
+      ads.find((a) => a.placement === 'side');
+    const rightAd =
+      ads.find((a) => a.placement === 'side_right') ||
+      ads.filter((a) => a.placement === 'side')[1] ||
+      leftAd;
+
+    const targets = [
+      { rail: rails[0], ad: leftAd },
+      { rail: rails[1], ad: rightAd }
+    ];
+
+    targets.forEach(({ rail, ad }) => {
+      if (!rail || !ad) return;
+
+      if (ad.image_url) {
+        rail.style.backgroundImage = `linear-gradient(180deg, rgba(7,9,15,0.42) 0%, rgba(7,9,15,0.95) 68%), url('${ad.image_url}')`;
+      }
+
+      const eyebrowEl = rail.querySelector('.side-ad-eyebrow');
+      const titleEl = rail.querySelector('.side-ad-title');
+      const descEl = rail.querySelector('.side-ad-desc');
+      const ctaEl = rail.querySelector('a.btn, .side-ad-cta');
+
+      if (eyebrowEl && ad.eyebrow) {
+        eyebrowEl.textContent = ad.eyebrow;
+        if (ad.accent_color) eyebrowEl.style.color = ad.accent_color;
+      }
+      if (titleEl && ad.title) {
+        titleEl.innerHTML = String(ad.title).replace(/\n/g, '<br/>');
+      }
+      if (descEl && ad.description) {
+        descEl.textContent = ad.description;
+      }
+      if (ctaEl) {
+        if (ad.cta_text) ctaEl.textContent = ad.cta_text;
+        if (ad.cta_href) {
+          ctaEl.href = ad.cta_href;
+          if (/^https?:\/\//i.test(ad.cta_href)) {
+            ctaEl.target = '_blank';
+            ctaEl.rel = 'noopener noreferrer';
+          } else {
+            ctaEl.removeAttribute('target');
+            ctaEl.removeAttribute('rel');
+          }
+        }
+      }
+    });
   }
 
   /* 투명 PNG 아바타 모션 + PIP 플레이어 아바타 표시 보장 + 우측 부착형 설정창 CSS */
@@ -697,7 +774,7 @@
     }
   }
 
-  /* 1. 메인 홈 (index.html) — Supabase DB contents 테이블 실시간 연동 */
+  /* 1. 메인 홈 (index.html) — Supabase DB contents + side ads 실시간 연동 */
   function initHome() {
     const grid = document.getElementById('catalogPageGrid');
     const heroBg = document.getElementById('heroBg');
@@ -895,6 +972,11 @@
     renderHero(0);
     restartSlider();
     renderGrid();
+
+    /* Supabase ads 테이블에서 사이드 배너 로드 */
+    fetchActiveAdsFromSupabase().then((ads) => {
+      renderSideAdsFromDb(ads);
+    });
 
     /* Supabase contents 테이블에서 데이터 불러오기 */
     async function loadFromSupabaseContents() {
@@ -2332,10 +2414,10 @@
   });
 })();
 
-/* === MoA 간헐적 팝업 광고 & MoA Pass 구독 시 광고 차단 엔진 === */
+/* === MoA 간헐적 팝업 광고 (Supabase ads 테이블 연동) & MoA Pass 구독 시 광고 차단 엔진 === */
 (function initMoaPopupAds() {
   const SUB_KEY = 'moa_pass_subscribed';
-  const POPUP_AD_LIST = [
+  const FALLBACK_POPUP_ADS = [
     {
       eyebrow: '2026 배리어프리 영화제 온라인 기획전',
       title: '수어와 자막으로 함께 보는 모두의 상영관',
@@ -2351,17 +2433,10 @@
       image: 'https://images.unsplash.com/photo-1516280440614-37939bbacd81?auto=format&fit=crop&w=900&q=80',
       ctaText: '수어 학습 모임 보기',
       ctaHref: 'community.html'
-    },
-    {
-      eyebrow: '스마트 생활 진동·알림 디바이스',
-      title: '초인종·화재경보·알람을 손목 진동과 빛으로',
-      desc: '청각장애인·난청인 가정을 위한 맞춤형 홈 IoT 알림 솔루션, 지금 2주 무료 체험 신청이 가능합니다.',
-      image: 'https://images.unsplash.com/photo-1518770660439-4636190af475?auto=format&fit=crop&w=900&q=80',
-      ctaText: '서비스 소개 보기',
-      ctaHref: 'about.html'
     }
   ];
 
+  let popupAds = [...FALLBACK_POPUP_ADS];
   let popupTimer = null;
   let countdownInterval = null;
   let adIndex = 0;
@@ -2373,6 +2448,34 @@
   function isExcludedPage() {
     const path = window.location.pathname.toLowerCase();
     return path.includes('pricing.html') || path.includes('checkout.html');
+  }
+
+  async function loadPopupAdsFromSupabase() {
+    const sb = window.moaSupabase || window.supabaseClient || window._supabase;
+    if (!sb || typeof sb.from !== 'function') return;
+
+    try {
+      const { data, error } = await sb
+        .from('ads')
+        .select('*')
+        .eq('is_active', true)
+        .eq('placement', 'popup')
+        .order('sort_order', { ascending: true })
+        .order('id', { ascending: false });
+
+      if (!error && Array.isArray(data) && data.length > 0) {
+        popupAds = data.map((row) => ({
+          eyebrow: row.eyebrow || 'SPONSORED',
+          title: row.title,
+          desc: row.description || '',
+          image: row.image_url || FALLBACK_POPUP_ADS[0].image,
+          ctaText: row.cta_text || '자세히 보기',
+          ctaHref: row.cta_href || 'about.html'
+        }));
+      }
+    } catch (e) {
+      console.warn('Supabase 팝업 광고 로드 대기:', e);
+    }
   }
 
   function injectPopupStyles() {
@@ -2508,13 +2611,15 @@
   function showPopupAd() {
     if (isUserSubscribed() || isExcludedPage()) return;
     if (document.getElementById('moaPopupAdBackdrop')) return;
+    if (!popupAds.length) return;
 
     injectPopupStyles();
-    const ad = POPUP_AD_LIST[adIndex % POPUP_AD_LIST.length];
+    const ad = popupAds[adIndex % popupAds.length];
     adIndex += 1;
 
     let remaining = 5;
     let canClose = false;
+    const isExternalLink = /^https?:\/\//i.test(ad.ctaHref || '');
 
     const backdrop = document.createElement('div');
     backdrop.id = 'moaPopupAdBackdrop';
@@ -2528,7 +2633,7 @@
           <div class="moa-popup-ad-eyebrow">${ad.eyebrow}</div>
           <h3 class="moa-popup-ad-title">${ad.title}</h3>
           <p class="moa-popup-ad-desc">${ad.desc}</p>
-          <a href="${ad.ctaHref}" class="moa-popup-ad-cta-btn">${ad.ctaText}</a>
+          <a href="${ad.ctaHref}" ${isExternalLink ? 'target="_blank" rel="noopener noreferrer"' : ''} class="moa-popup-ad-cta-btn">${ad.ctaText}</a>
         </div>
       </div>
     `;
@@ -2574,9 +2679,14 @@
     }
   });
 
-  if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', () => scheduleNextPopup(2500));
-  } else {
+  async function bootPopupAds() {
+    await loadPopupAdsFromSupabase();
     scheduleNextPopup(2500);
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', bootPopupAds);
+  } else {
+    bootPopupAds();
   }
 })();
