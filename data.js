@@ -26,17 +26,6 @@ window.MOA_DATA = {
       poster: 'https://img.youtube.com/vi/SE_H0yqDjws/maxresdefault.jpg',
       summary: '제주에서 태어난 반항아 애순이와 팔불출 무쇠 관식이의 모험 가득한 일생을 사계절로 풀어낸 드라마.'
     },
-   {
-  id: 4,
-  title: '피의 게임 3',
-  platform: 'Wavve',
-  genre: '서바이벌 · 두뇌게임',
-  year: 2024,
-  duration: '14부작',
-  summary: '서바이벌 레전드들과 신예들이 지킬 것인가 뺏을 것인가를 두고 벌이는 생존 지능 서바이벌.',
-  poster: 'https://img.youtube.com/vi/6SKJ7X3HgTQ/maxresdefault.jpg',
-  officialUrl: 'https://www.wavve.com/'
-}
     {
   id: 3,
   title: '피라미드 게임',
@@ -47,6 +36,17 @@ window.MOA_DATA = {
   summary: '한 달에 한 번 비밀투표로 왕따를 뽑는 백연여고 2학년 5반에서 학생들이 가해자와 피해자, 방관자로 나뉘어 점차 폭력에 빠져드는 잔혹한 서바이벌 서열 전쟁.',
   poster: 'https://img.youtube.com/vi/2VxvTIJM0qo/maxresdefault.jpg',
   officialUrl: 'https://www.tving.com/'
+}
+    {
+  id: 4,
+  title: '피의 게임 3',
+  platform: 'Wavve',
+  genre: '서바이벌 · 두뇌게임',
+  year: 2024,
+  duration: '14부작',
+  summary: '서바이벌 레전드들과 신예들이 지킬 것인가 뺏을 것인가를 두고 벌이는 생존 지능 서바이벌.',
+  poster: 'https://img.youtube.com/vi/6SKJ7X3HgTQ/maxresdefault.jpg',
+  officialUrl: 'https://www.wavve.com/'
 }
     {
       id: 5,
