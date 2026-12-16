@@ -347,7 +347,64 @@
   </main>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="data.js"></script>
+<footer class="moa-footer">
+  <div class="moa-footer-inner">
+    <div class="moa-footer-top">
+      <!-- 1열: 브랜드 & 업데이트 알림 -->
+      <div>
+        <a href="index.html" class="moa-footer-logo">∞ MoA</a>
+        <p class="moa-footer-desc">
+          장벽 없이, 더 깊게. 모든 OTT와 영상 위에 실시간 AI 수어 아바타를 더해 드려요.
+        </p>
+        <div class="moa-footer-sub-label">신규 수어 지원작 소식 받기 — 이메일</div>
+        <form class="moa-footer-form" onsubmit="event.preventDefault(); alert('업데이트 알림이 등록되었습니다.'); this.reset();">
+          <input type="email" class="moa-footer-input" placeholder="example@email.com" required />
+          <button type="submit" class="moa-footer-btn">등록</button>
+        </form>
+      </div>
+
+      <!-- 2열: 서비스 -->
+      <div class="moa-footer-col">
+        <h4>서비스</h4>
+        <ul>
+          <li><a href="index.html">콘텐츠 탐색</a></li>
+          <li><a href="player.html?id=1">AI 수어 PIP 플레이어</a></li>
+          <li><a href="about.html">서비스 작동 원리</a></li>
+          <li><a href="pricing.html">MoA Pass 멤버십</a></li>
+          <li><a href="profile.html">아바타 · 자막 설정</a></li>
+        </ul>
+      </div>
+
+      <!-- 3열: 고객센터 -->
+      <div class="moa-footer-col">
+        <h4>고객센터</h4>
+        <ul>
+          <li><a href="about.html#faq">자주 묻는 질문 (FAQ)</a></li>
+          <li><a href="community.html">수어 번역 오류 제보</a></li>
+          <li><a href="community.html">농인 · 학습자 커뮤니티</a></li>
+          <li><a href="mailto:support@moa-sign.kr">1:1 고객 문의</a></li>
+        </ul>
+      </div>
+
+      <!-- 4열: 파트너 & 정책 -->
+      <div class="moa-footer-col">
+        <h4>파트너</h4>
+        <ul>
+          <li><a href="about.html#b2b">OTT · 방송사 API 제휴</a></li>
+          <li><a href="about.html#b2g">공공 · 교육기관 도입 문의</a></li>
+          <li><a href="about.html#accessibility">배리어프리 접근성 기준</a></li>
+          <li><a href="about.html#terms">이용약관 · 개인정보처리방침</a></li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="moa-footer-bottom">
+      <span>© 2026 MoA · 팀 모아 · 제휴 및 고객센터 문의: support@moa-sign.kr</span>
+      <span>MVP 데모 — 실제 OTT 유료 구독 결제는 이루어지지 않아요</span>
+    </div>
+  </div>
+</footer>
+  <script src="data.js"></script>
 <script src="supabase-client.js"></script>
 <script src="auth.js"></script>
 <script src="app.js"></script>
