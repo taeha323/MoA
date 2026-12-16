@@ -80,6 +80,13 @@
     return (100 - clamped) / 100;
   }
 
+  function unlockOpacitySliders() {
+    document.querySelectorAll('input[type="range"][id*="Opacity"], input[type="range"][id*="opacity"]').forEach((el) => {
+      el.min = '0';
+      el.max = '100';
+    });
+  }
+
   function getPrefs() {
     try {
       const saved = JSON.parse(localStorage.getItem(PREFS_KEY) || 'null');
@@ -489,7 +496,7 @@
     return match ? match[1] : '';
   }
 
-  /* 모아 오리지널 콘텐츠인지 판별 (YouTube는 제외하고 전용 와이드 플레이어 youtube.html로 연결) */
+  /* 모아 오리지널 콘텐츠인지 판별 */
   function isMoaOriginalItem(item) {
     if (!item) return false;
     return (
@@ -818,6 +825,7 @@
     if (!root) return;
 
     stripRealtimeText(root);
+    unlockOpacitySliders();
 
     const params = new URLSearchParams(window.location.search);
     const id = Number(params.get('id')) || 1;
@@ -879,6 +887,7 @@
 
     function applyPipStyles(forceRebuildAvatar) {
       if (!pipBox) return;
+      unlockOpacitySliders();
       pipBox.classList.toggle('is-hidden', !prefs.enabled);
 
       const screenW = screenBox ? screenBox.clientWidth : 760;
@@ -943,9 +952,17 @@
       }
       if (scaleRange) scaleRange.value = String(prefs.scale);
       if (scaleLabel) scaleLabel.textContent = `${prefs.scale}%`;
-      if (opacityRange) opacityRange.value = String(prefs.opacity ?? 5);
+      if (opacityRange) {
+        opacityRange.min = '0';
+        opacityRange.max = '100';
+        opacityRange.value = String(prefs.opacity ?? 5);
+      }
       if (opacityLabel) opacityLabel.textContent = `${prefs.opacity ?? 5}%`;
-      if (bgOpacityRange) bgOpacityRange.value = String(prefs.bgOpacity ?? 25);
+      if (bgOpacityRange) {
+        bgOpacityRange.min = '0';
+        bgOpacityRange.max = '100';
+        bgOpacityRange.value = String(prefs.bgOpacity ?? 25);
+      }
       if (bgOpacityLabel) bgOpacityLabel.textContent = `${prefs.bgOpacity ?? 25}%`;
       if (speedRange) speedRange.value = String(prefs.speed);
       if (speedLabel) speedLabel.textContent = `${Number(prefs.speed).toFixed(1)}x`;
@@ -1192,6 +1209,7 @@
     if (!stage || !pipBox) return;
 
     stripRealtimeText(stage);
+    unlockOpacitySliders();
 
     /* 좌측 하단 자막 박스 완전 제거 */
     const captionMainEl = document.getElementById('kslCaptionMain');
@@ -1257,6 +1275,7 @@
     }
 
     function applyPipStyles(forceRebuildAvatar) {
+      unlockOpacitySliders();
       const rootEl = document.documentElement;
       const scaleRatio = (prefs.scale || 100) / 100;
       const bgAlpha = transparencyToAlpha(prefs.bgOpacity, 25);
@@ -1339,10 +1358,14 @@
         document.getElementById('valScale').textContent = `${prefs.scale}%`;
       }
       if (avatarOpInput) {
+        avatarOpInput.min = '0';
+        avatarOpInput.max = '100';
         avatarOpInput.value = String(prefs.opacity);
         document.getElementById('valAvatarOpacity').textContent = `${prefs.opacity}%`;
       }
       if (bgOpInput) {
+        bgOpInput.min = '0';
+        bgOpInput.max = '100';
         bgOpInput.value = String(prefs.bgOpacity);
         document.getElementById('valBgOpacity').textContent = `${prefs.bgOpacity}%`;
       }
@@ -1510,6 +1533,7 @@
 
     btnMenu?.addEventListener('click', (e) => {
       e.stopPropagation();
+      unlockOpacitySliders();
       const isOpen = popover.classList.toggle('is-open');
       pipBox.classList.toggle('menu-open', isOpen);
       popover.setAttribute('aria-hidden', String(!isOpen));
@@ -1907,6 +1931,8 @@
     const root = document.getElementById('profilePageRoot');
     if (!root) return;
 
+    unlockOpacitySliders();
+
     const badge = document.getElementById('profilePlanBadge');
     if (badge) {
       badge.textContent = isSubscribed()
@@ -1975,6 +2001,7 @@
 
   document.addEventListener('DOMContentLoaded', function () {
     applyMembershipAdState();
+    unlockOpacitySliders();
     initHome();
     initStandardPlayer();
     initYoutubePlayer();
