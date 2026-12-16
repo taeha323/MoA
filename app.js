@@ -1,9 +1,11 @@
-/* app.js — MoA 전체 페이지 통합 인터랙션 (Supabase DB contents 연동 + YouTube 와이드 플레이어 연결) */
+/* app.js — MoA 전체 페이지 통합 인터랙션 (Supabase DB contents + posts + profiles 연동) */
 (function () {
   const PREFS_KEY = 'moa_pip_prefs_v6';
   const SUB_KEY = 'moa_pass_subscribed';
   const PROFILE_KEY = 'moa_user_profile_v1';
+  const DEVICE_UUID_KEY = 'moa_device_profile_uuid_v1';
   const POSTS_KEY = 'moa_community_posts_v2';
+  const MY_POST_IDS_KEY = 'moa_my_post_ids_v1';
   const VOTES_KEY = 'moa_post_votes_v1';
   const DEFAULT_YOUTUBE_ID = '3baTA3lOho4';
   const ACTIVE_YOUTUBE_ID = new URLSearchParams(window.location.search).get('v') || DEFAULT_YOUTUBE_ID;
@@ -71,6 +73,130 @@
     locked: false,
     speed: 1.0
   };
+
+  function getSupabaseClient() {
+    const sb = window.moaSupabase || window.supabaseClient || window._supabase;
+    return sb && typeof sb.from === 'function' ? sb : null;
+  }
+
+  function getOrCreateDeviceUuid() {
+    try {
+      let id = localStorage.getItem(DEVICE_UUID_KEY);
+      if (!id) {
+        id = (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function')
+          ? crypto.randomUUID()
+          : 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => {
+              const r = (Math.random() * 16) | 0;
+              const v = c === 'x' ? r : (r & 0x3) | 0x8;
+              return v.toString(16);
+            });
+        localStorage.setItem(DEVICE_UUID_KEY, id);
+      }
+      return id;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  async function resolveCurrentUserContext() {
+    const sb = getSupabaseClient();
+    if (!sb || !sb.auth || typeof sb.auth.getUser !== 'function') {
+      return { authUserId: null, email: null, profileId: getOrCreateDeviceUuid() };
+    }
+    try {
+      const { data } = await sb.auth.getUser();
+      const user = data && data.user ? data.user : null;
+      if (user && user.id) {
+        return { authUserId: user.id, email: user.email || null, profileId: user.id };
+      }
+    } catch (e) {}
+    return { authUserId: null, email: null, profileId: getOrCreateDeviceUuid() };
+  }
+
+  async function syncProfileToSupabase(overrides) {
+    const sb = getSupabaseClient();
+    if (!sb) {
+      window.__lastSupabaseError = 'Supabase 연결 객체(moaSupabase) 없음 — HTML 스크립트 순서 확인 필요';
+      return false;
+    }
+
+    const ctx = await resolveCurrentUserContext();
+    if (!ctx.profileId) {
+      window.__lastSupabaseError = '사용자 UUID 생성 실패';
+      return false;
+    }
+
+    let localProfile = { name: '김태하', role: '수어 학습자 · 미디어 기획' };
+    try {
+      const saved = JSON.parse(localStorage.getItem(PROFILE_KEY) || 'null');
+      if (saved) localProfile = Object.assign(localProfile, saved);
+    } catch (e) {}
+
+    const currentPrefs = (overrides && overrides.pip_prefs) ? overrides.pip_prefs : getPrefs();
+    const payload = {
+      id: ctx.profileId,
+      email: (overrides && overrides.email !== undefined) ? overrides.email : ctx.email,
+      name: (overrides && overrides.name !== undefined) ? overrides.name : localProfile.name,
+      role: (overrides && overrides.role !== undefined) ? overrides.role : localProfile.role,
+      is_subscribed: (overrides && overrides.is_subscribed !== undefined) ? Boolean(overrides.is_subscribed) : isSubscribed(),
+      pip_prefs: currentPrefs
+    };
+
+    try {
+      const { error } = await sb.from('profiles').upsert(payload, { onConflict: 'id' });
+      if (error) {
+        console.error('Supabase profiles 저장 오류:', error);
+        window.__lastSupabaseError = `${error.message} (${error.code || 'DB_ERROR'})`;
+        return false;
+      }
+      window.__lastSupabaseError = null;
+      return true;
+    } catch (e) {
+      window.__lastSupabaseError = e.message || String(e);
+      return false;
+    }
+  }
+
+  async function hydrateProfileFromSupabase() {
+    const sb = getSupabaseClient();
+    if (!sb) return null;
+
+    const ctx = await resolveCurrentUserContext();
+    if (!ctx.profileId) return null;
+
+    try {
+      const { data, error } = await sb
+        .from('profiles')
+        .select('*')
+        .eq('id', ctx.profileId)
+        .maybeSingle();
+
+      if (error || !data) return null;
+
+      if (data.name || data.role) {
+        try {
+          const prev = JSON.parse(localStorage.getItem(PROFILE_KEY) || '{}');
+          localStorage.setItem(PROFILE_KEY, JSON.stringify({
+            name: data.name || prev.name || '김태하',
+            role: data.role || prev.role || '수어 학습자 · 미디어 기획'
+          }));
+        } catch (e) {}
+      }
+
+      if (typeof data.is_subscribed === 'boolean') {
+        localStorage.setItem(SUB_KEY, data.is_subscribed ? 'true' : 'false');
+        applyMembershipAdState();
+      }
+
+      if (data.pip_prefs && typeof data.pip_prefs === 'object') {
+        savePrefs(Object.assign({}, getPrefs(), data.pip_prefs));
+      }
+
+      return data;
+    } catch (e) {
+      return null;
+    }
+  }
 
   function transparencyToAlpha(transparencyPercent, fallbackPercent) {
     const raw = transparencyPercent !== undefined && transparencyPercent !== null
@@ -772,8 +898,8 @@
 
     /* Supabase contents 테이블에서 데이터 불러오기 */
     async function loadFromSupabaseContents() {
-      const sb = window.moaSupabase || window.supabaseClient || window._supabase;
-      if (!sb || typeof sb.from !== 'function') return;
+      const sb = getSupabaseClient();
+      if (!sb) return;
 
       try {
         const { data, error } = await sb
@@ -1046,9 +1172,14 @@
     opacityRange?.addEventListener('input', (e) => { prefs.opacity = Number(e.target.value); applyPipStyles(false); });
     bgOpacityRange?.addEventListener('input', (e) => { prefs.bgOpacity = Number(e.target.value); applyPipStyles(false); });
     speedRange?.addEventListener('input', (e) => { prefs.speed = Number(e.target.value); applyPipStyles(false); });
-    saveBtn?.addEventListener('click', () => {
+    saveBtn?.addEventListener('click', async () => {
       savePrefs(prefs);
-      if (saveStatus) saveStatus.textContent = '✓ 캐릭터 및 수어 PIP 위치·설정값이 저장되었습니다.';
+      const synced = await syncProfileToSupabase({ pip_prefs: prefs });
+      if (saveStatus) {
+        saveStatus.textContent = synced
+          ? '✓ 캐릭터 및 수어 PIP 위치·설정값이 Supabase DB에 저장되었습니다.'
+          : `✓ 로컬 저장 완료 (DB: ${window.__lastSupabaseError || '대기'})`;
+      }
     });
 
     applyPipStyles(true);
@@ -1617,10 +1748,11 @@
       savePrefs(prefs);
     });
 
-    document.getElementById('btnSavePipPrefs')?.addEventListener('click', () => {
+    document.getElementById('btnSavePipPrefs')?.addEventListener('click', async () => {
       savePrefs(prefs);
+      const synced = await syncProfileToSupabase({ pip_prefs: prefs });
       const btn = document.getElementById('btnSavePipPrefs');
-      btn.textContent = '저장 완료 ✓';
+      btn.textContent = synced ? 'DB 저장 완료 ✓' : '로컬 저장 완료 ✓';
       setTimeout(() => {
         btn.textContent = '현재 설정 저장';
       }, 1400);
@@ -1657,8 +1789,9 @@
       }
     }
 
-    cancelBtn?.addEventListener('click', () => {
+    cancelBtn?.addEventListener('click', async () => {
       localStorage.setItem(SUB_KEY, 'false');
+      await syncProfileToSupabase({ is_subscribed: false });
       sync();
     });
 
@@ -1683,19 +1816,20 @@
       });
     });
 
-    completeBtn?.addEventListener('click', () => {
+    completeBtn?.addEventListener('click', async () => {
       const agree = document.getElementById('chkAgreeTerms');
       if (agree && !agree.checked) {
         alert('정기결제 이용약관에 동의해 주세요.');
         return;
       }
       localStorage.setItem(SUB_KEY, 'true');
+      await syncProfileToSupabase({ is_subscribed: true });
       if (formWrap) formWrap.style.display = 'none';
       if (completeBox) completeBox.style.display = 'block';
     });
   }
 
-  /* 4. 커뮤니티 (community.html) */
+  /* 4. 커뮤니티 (community.html) — Supabase posts 표 실시간 연동 */
   function initCommunity() {
     const root = document.getElementById('communityPageRoot');
     if (!root) return;
@@ -1705,14 +1839,32 @@
     const filterBtns = document.querySelectorAll('.comm-filter[data-cat]');
     let activeCat = 'ALL';
     let editingPostId = null;
+    let currentAuthUserId = null;
 
-    function loadPosts() {
+    function loadMyPostIds() {
+      try {
+        const arr = JSON.parse(localStorage.getItem(MY_POST_IDS_KEY) || '[]');
+        return new Set(Array.isArray(arr) ? arr.map(String) : []);
+      } catch (e) {
+        return new Set();
+      }
+    }
+
+    function saveMyPostIds(idSet) {
+      try {
+        localStorage.setItem(MY_POST_IDS_KEY, JSON.stringify(Array.from(idSet)));
+      } catch (e) {}
+    }
+
+    const myPostIds = loadMyPostIds();
+
+    function loadLocalPosts() {
       try {
         const saved = JSON.parse(localStorage.getItem(POSTS_KEY) || 'null');
         if (Array.isArray(saved) && saved.length) return saved;
       } catch (e) {}
       return (window.MOA_DATA && window.MOA_DATA.defaultPosts)
-        ? window.MOA_DATA.defaultPosts.map((p) => Object.assign({ dislikes: 0, isMine: false }, p))
+        ? window.MOA_DATA.defaultPosts.map((p) => Object.assign({ dislikes: 0, isMine: false, fromDb: false }, p))
         : [];
     }
 
@@ -1724,7 +1876,7 @@
       }
     }
 
-    let posts = loadPosts();
+    let posts = loadLocalPosts();
     let userVotes = loadVotes();
 
     function savePosts() {
@@ -1733,6 +1885,13 @@
 
     function saveVotes() {
       try { localStorage.setItem(VOTES_KEY, JSON.stringify(userVotes)); } catch (e) {}
+    }
+
+    function formatPostDate(raw) {
+      if (!raw) return '방금 전';
+      const d = new Date(raw);
+      if (isNaN(d.getTime())) return String(raw);
+      return `${d.getFullYear()}.${String(d.getMonth() + 1).padStart(2, '0')}.${String(d.getDate()).padStart(2, '0')}`;
     }
 
     function escapeHtml(str) {
@@ -1756,6 +1915,11 @@
         const myVote = userVotes[p.id] || null;
         const likeActive = myVote === 'like' ? 'active-like' : '';
         const dislikeActive = myVote === 'dislike' ? 'active-dislike' : '';
+        const isOwner = Boolean(
+          p.isMine ||
+          myPostIds.has(String(p.id)) ||
+          (currentAuthUserId && p.userId && p.userId === currentAuthUserId)
+        );
 
         if (editingPostId === p.id) {
           return `
@@ -1776,7 +1940,7 @@
           `;
         }
 
-        const ownerControls = p.isMine
+        const ownerControls = isOwner
           ? `<div class="owner-actions">
                <button type="button" class="owner-btn" data-edit-id="${p.id}">수정</button>
                <button type="button" class="owner-btn delete" data-delete-id="${p.id}">삭제</button>
@@ -1788,7 +1952,7 @@
             <div class="post-header">
               <div style="display:flex; align-items:center; gap:8px;">
                 <span class="post-badge">${escapeHtml(p.category)}</span>
-                ${p.isMine ? '<span class="mine-badge">내 글</span>' : ''}
+                ${isOwner ? '<span class="mine-badge">내 글</span>' : ''}
               </div>
               <div style="display:flex; align-items:center; gap:10px;">
                 <span style="font-size:12px; color:#94a3b8;">${escapeHtml(p.createdAt || '방금 전')}</span>
@@ -1813,10 +1977,10 @@
       }).join('');
 
       listEl.querySelectorAll('.vote-btn[data-post-id]').forEach((btn) => {
-        btn.addEventListener('click', () => {
+        btn.addEventListener('click', async () => {
           const pid = Number(btn.getAttribute('data-post-id'));
           const voteType = btn.getAttribute('data-vote');
-          const target = posts.find((item) => item.id === pid);
+          const target = posts.find((item) => Number(item.id) === pid);
           if (!target) return;
 
           target.likes = target.likes || 0;
@@ -1839,6 +2003,13 @@
           savePosts();
           saveVotes();
           renderPosts();
+
+          const sb = getSupabaseClient();
+          if (sb && target.fromDb) {
+            try {
+              await sb.from('posts').update({ likes: target.likes, dislikes: target.dislikes }).eq('id', pid);
+            } catch (e) {}
+          }
         });
       });
 
@@ -1857,9 +2028,9 @@
       });
 
       listEl.querySelectorAll('[data-save-edit]').forEach((btn) => {
-        btn.addEventListener('click', () => {
+        btn.addEventListener('click', async () => {
           const pid = Number(btn.getAttribute('data-save-edit'));
-          const target = posts.find((item) => item.id === pid);
+          const target = posts.find((item) => Number(item.id) === pid);
           if (!target) return;
 
           const newCat = document.getElementById(`editCat_${pid}`)?.value || target.category;
@@ -1873,17 +2044,34 @@
           editingPostId = null;
           savePosts();
           renderPosts();
+
+          const sb = getSupabaseClient();
+          if (sb && target.fromDb) {
+            try {
+              await sb.from('posts').update({ category: newCat, title: newTitle, body: newBody }).eq('id', pid);
+            } catch (e) {}
+          }
         });
       });
 
       listEl.querySelectorAll('[data-delete-id]').forEach((btn) => {
-        btn.addEventListener('click', () => {
+        btn.addEventListener('click', async () => {
           const pid = Number(btn.getAttribute('data-delete-id'));
-          posts = posts.filter((item) => item.id !== pid);
+          const target = posts.find((item) => Number(item.id) === pid);
+          posts = posts.filter((item) => Number(item.id) !== pid);
           delete userVotes[pid];
+          myPostIds.delete(String(pid));
+          saveMyPostIds(myPostIds);
           savePosts();
           saveVotes();
           renderPosts();
+
+          const sb = getSupabaseClient();
+          if (sb && target && target.fromDb) {
+            try {
+              await sb.from('posts').delete().eq('id', pid);
+            } catch (e) {}
+          }
         });
       });
     }
@@ -1898,7 +2086,7 @@
     });
 
     if (formEl) {
-      formEl.addEventListener('submit', (e) => {
+      formEl.addEventListener('submit', async (e) => {
         e.preventDefault();
         const cat = document.getElementById('postCategory').value;
         const author = document.getElementById('postAuthor').value.trim() || '김태하';
@@ -1906,27 +2094,136 @@
         const body = document.getElementById('postBody').value.trim();
         if (!title || !body) return;
 
-        posts.unshift({
-          id: Date.now(),
-          category: cat,
-          author,
-          title,
-          body,
-          likes: 0,
-          dislikes: 0,
-          isMine: true,
-          createdAt: '방금 전'
-        });
+        const sb = getSupabaseClient();
+        let insertedRow = null;
+        let dbInsertError = null;
+
+        if (sb) {
+          const basePayload = {
+            user_id: currentAuthUserId || null,
+            category: cat,
+            author,
+            title,
+            body
+          };
+
+          let res = await sb
+            .from('posts')
+            .insert([Object.assign({}, basePayload, { likes: 0, dislikes: 0 })])
+            .select()
+            .single();
+
+          if (res.error) {
+            res = await sb.from('posts').insert([basePayload]).select().single();
+          }
+
+          if (!res.error && res.data) {
+            insertedRow = res.data;
+          } else if (res.error) {
+            dbInsertError = `${res.error.message} (${res.error.code || 'POST_INSERT_ERR'})`;
+            console.error('Supabase posts 저장 오류:', res.error);
+          }
+        } else {
+          dbInsertError = 'Supabase 연결 객체(moaSupabase) 없음';
+        }
+
+        let statusBanner = document.getElementById('communityDbStatusMsg');
+        if (!statusBanner) {
+          statusBanner = document.createElement('div');
+          statusBanner.id = 'communityDbStatusMsg';
+          statusBanner.style.cssText = 'margin-top:10px; font-size:12.5px; color:#a5b4fc;';
+          formEl.appendChild(statusBanner);
+        }
+        statusBanner.textContent = insertedRow
+          ? '✓ 게시글이 Supabase DB에 저장되었습니다.'
+          : `⚠ DB 저장 실패: ${dbInsertError}`;
+
+        const newPost = insertedRow
+          ? {
+              id: insertedRow.id,
+              userId: insertedRow.user_id || null,
+              category: insertedRow.category || cat,
+              author: insertedRow.author || author,
+              title: insertedRow.title || title,
+              body: insertedRow.body || body,
+              likes: insertedRow.likes || 0,
+              dislikes: insertedRow.dislikes || 0,
+              isMine: true,
+              fromDb: true,
+              createdAt: formatPostDate(insertedRow.created_at)
+            }
+          : {
+              id: Date.now(),
+              userId: currentAuthUserId || null,
+              category: cat,
+              author,
+              title,
+              body,
+              likes: 0,
+              dislikes: 0,
+              isMine: true,
+              fromDb: false,
+              createdAt: '방금 전'
+            };
+
+        myPostIds.add(String(newPost.id));
+        saveMyPostIds(myPostIds);
+        posts.unshift(newPost);
         savePosts();
         formEl.reset();
         renderPosts();
       });
     }
 
+    async function loadFromSupabasePosts() {
+      const ctx = await resolveCurrentUserContext();
+      currentAuthUserId = ctx.authUserId;
+
+      const sb = getSupabaseClient();
+      if (!sb) return;
+
+      try {
+        const { data, error } = await sb
+          .from('posts')
+          .select('*')
+          .order('id', { ascending: false });
+
+        if (!error && Array.isArray(data) && data.length > 0) {
+          const dbPosts = data.map((row) => ({
+            id: row.id,
+            userId: row.user_id || null,
+            category: row.category || '작품 추천 & 후기',
+            author: row.author || '모아 사용자',
+            title: row.title || '',
+            body: row.body || '',
+            likes: Number(row.likes) || 0,
+            dislikes: Number(row.dislikes) || 0,
+            isMine: Boolean(
+              myPostIds.has(String(row.id)) ||
+              (currentAuthUserId && row.user_id === currentAuthUserId)
+            ),
+            fromDb: true,
+            createdAt: formatPostDate(row.created_at)
+          }));
+
+          const fallbackDefaults = (window.MOA_DATA && window.MOA_DATA.defaultPosts)
+            ? window.MOA_DATA.defaultPosts.map((p) => Object.assign({ dislikes: 0, isMine: false, fromDb: false }, p))
+            : [];
+
+          posts = [...dbPosts, ...fallbackDefaults];
+          savePosts();
+          renderPosts();
+        }
+      } catch (err) {
+        console.warn('Supabase posts 로드 대기:', err);
+      }
+    }
+
     renderPosts();
+    loadFromSupabasePosts();
   }
 
-  /* 5. 프로필 & 설정 (profile.html) */
+  /* 5. 프로필 & 설정 (profile.html) — Supabase profiles 표 실시간 연동 */
   function initProfile() {
     const root = document.getElementById('profilePageRoot');
     if (!root) return;
@@ -1934,19 +2231,6 @@
     unlockOpacitySliders();
 
     const badge = document.getElementById('profilePlanBadge');
-    if (badge) {
-      badge.textContent = isSubscribed()
-        ? 'MoA Pass 구독 중 (월 3,990원 · 팝업 광고 차단 활성화)'
-        : 'Basic 무료 플랜 이용 중';
-    }
-
-    let profile = { name: '김태하', role: '수어 학습자 · 미디어 기획' };
-    try {
-      const saved = JSON.parse(localStorage.getItem(PROFILE_KEY) || 'null');
-      if (saved) profile = Object.assign(profile, saved);
-    } catch (e) {}
-
-    const prefs = getPrefs();
     const nameInput = document.getElementById('profName');
     const roleInput = document.getElementById('profRole');
     const charInput = document.getElementById('profCharacter');
@@ -1957,31 +2241,55 @@
     const form = document.getElementById('profileForm');
     const msg = document.getElementById('profileSaveMsg');
 
-    if (nameInput) nameInput.value = profile.name;
-    if (roleInput) roleInput.value = profile.role;
-    if (charInput) charInput.value = prefs.character || 'moa';
-    if (scaleInput) scaleInput.value = String(prefs.scale);
-    if (opacityInput) {
-      opacityInput.min = '0';
-      opacityInput.max = '100';
-      opacityInput.value = String(prefs.bgOpacity ?? 25);
+    function populateProfileForm() {
+      if (badge) {
+        badge.textContent = isSubscribed()
+          ? 'MoA Pass 구독 중 (월 3,990원 · 팝업 광고 차단 활성화)'
+          : 'Basic 무료 플랜 이용 중';
+      }
+
+      let profile = { name: '김태하', role: '수어 학습자 · 미디어 기획' };
+      try {
+        const saved = JSON.parse(localStorage.getItem(PROFILE_KEY) || 'null');
+        if (saved) profile = Object.assign(profile, saved);
+      } catch (e) {}
+
+      const prefs = getPrefs();
+      if (nameInput) nameInput.value = profile.name;
+      if (roleInput) roleInput.value = profile.role;
+      if (charInput) charInput.value = prefs.character || 'moa';
+      if (scaleInput) scaleInput.value = String(prefs.scale);
+      if (opacityInput) {
+        opacityInput.min = '0';
+        opacityInput.max = '100';
+        opacityInput.value = String(prefs.bgOpacity ?? 25);
+      }
+      if (posInput) posInput.value = prefs.position === 'custom' ? 'bottom-right' : prefs.position;
+      if (speedInput) speedInput.value = String(prefs.speed);
     }
-    if (posInput) posInput.value = prefs.position === 'custom' ? 'bottom-right' : prefs.position;
-    if (speedInput) speedInput.value = String(prefs.speed);
+
+    populateProfileForm();
+
+    hydrateProfileFromSupabase().then((dbProfile) => {
+      if (dbProfile) populateProfileForm();
+    });
 
     if (form) {
-      form.addEventListener('submit', (e) => {
+      form.addEventListener('submit', async (e) => {
         e.preventDefault();
+        const nextName = (nameInput && nameInput.value.trim()) || '사용자';
+        const nextRole = (roleInput && roleInput.value) || '수어 학습자 · 미디어 기획';
+
         try {
           localStorage.setItem(PROFILE_KEY, JSON.stringify({
-            name: (nameInput && nameInput.value.trim()) || '사용자',
-            role: (roleInput && roleInput.value) || '수어 학습자 · 미디어 기획'
+            name: nextName,
+            role: nextRole
           }));
         } catch (err) {}
 
         const parsedBgTransparency = opacityInput ? Number(opacityInput.value) : 25;
-
-        savePrefs(Object.assign({}, prefs, {
+        const currentPrefs = getPrefs();
+        const nextPrefs = Object.assign({}, currentPrefs, {
           enabled: true,
           character: (charInput ? charInput.value : 'moa') || 'moa',
           scale: Number(scaleInput ? scaleInput.value : 100) || 100,
@@ -1992,9 +2300,21 @@
           relX: null,
           relY: null,
           speed: Number(speedInput ? speedInput.value : 1.0) || 1.0
-        }));
+        });
 
-        if (msg) msg.textContent = '✓ 프로필과 기본 수어 캐릭터·PIP 설정이 저장되었습니다.';
+        savePrefs(nextPrefs);
+        const synced = await syncProfileToSupabase({
+          name: nextName,
+          role: nextRole,
+          is_subscribed: isSubscribed(),
+          pip_prefs: nextPrefs
+        });
+
+        if (msg) {
+          msg.textContent = synced
+            ? '✓ 프로필과 기본 수어 설정이 Supabase DB에 저장되었습니다.'
+            : `⚠ DB 저장 실패: ${window.__lastSupabaseError || 'Supabase 연결 객체(moaSupabase) 없음'}`;
+        }
       });
     }
   }
