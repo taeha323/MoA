@@ -23,7 +23,7 @@ window.MOA_DATA = {
       duration: '16부작',
       isDemo: false,
       officialUrl: 'https://www.netflix.com',
-      poster: 'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=1200&q=80',
+      poster: 'https://img.youtube.com/vi/SE_H0yqDjws/maxresdefault.jpg',
       summary: '제주에서 태어난 반항아 애순이와 팔불출 무쇠 관식이의 모험 가득한 일생을 사계절로 풀어낸 드라마.'
     },
     {
@@ -35,7 +35,7 @@ window.MOA_DATA = {
       duration: '16부작',
       isDemo: false,
       officialUrl: 'https://www.tving.com',
-      poster: 'https://images.unsplash.com/photo-1518709268805-4e9042af9f23?auto=format&fit=crop&w=1200&q=80',
+      poster: 'https://img.youtube.com/vi/wypsnoTC7Uo/maxresdefault.jpg',
       summary: '삶의 의지를 놓아버린 순간, 자신을 살게 해줬던 유명 아티스트를 살리기 위해 열아홉 살로 돌아간 타임슬립 로맨스.'
     },
     {
@@ -47,7 +47,7 @@ window.MOA_DATA = {
       duration: '8부작',
       isDemo: false,
       officialUrl: 'https://www.wavve.com',
-      poster: 'https://images.unsplash.com/photo-1509198397868-475647b2a1e5?auto=format&fit=crop&w=1200&q=80',
+      poster: 'https://img.youtube.com/vi/0y5HvwJ8RrQ/maxresdefault.jpg',
       summary: '겉보기에는 연약해 보이는 상위 1% 모범생이 타고난 두뇌와 도구로 학교 안팎의 폭력에 맞서 나가는 액션 성장 드라마.'
     },
     {
@@ -59,7 +59,7 @@ window.MOA_DATA = {
       duration: '20부작',
       isDemo: false,
       officialUrl: 'https://www.disneyplus.com',
-      poster: 'https://images.unsplash.com/photo-1534447677768-be436bb09401?auto=format&fit=crop&w=1200&q=80',
+      poster: 'https://img.youtube.com/vi/6_z3LX9TVk4/maxresdefault.jpg',
       summary: '초능력을 숨긴 채 현재를 살아가는 아이들과 아픈 비밀을 감춘 채 과거를 살아온 부모들이 거대한 위험에 함께 맞서는 이야기.'
     },
     {
