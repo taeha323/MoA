@@ -15,21 +15,6 @@ window.MOA_DATA = {
       summary: '사라진 음성 기록 속 숨겨진 단서를 추적하는 기록보관소 큐레이터의 이야기. 실시간 AI 수어 통역 PIP 시연 지원작입니다.'
     },
     {
-      id: 7,
-      youtubeId: '3baTA3lOho4',
-      title: '🔥 넷플릭스 글로벌 TOP10 🔥 "연쇄살인사건" 용의자가 경찰이라는 소재 + 미친 캐스팅으로 공개와 동시에 "웰메이드"라는 평가를 받은 레전드 명작...ㄷㄷ',
-      channelName: '드림텔러 DREAM TELLER',
-      platform: 'YouTube',
-      genre: '영화 리뷰 · 스릴러',
-      year: 2026,
-      duration: '50분',
-      isDemo: true,
-      demoUrl: 'youtube.html',
-      officialUrl: 'youtube.html',
-      poster: 'https://img.youtube.com/vi/3baTA3lOho4/maxresdefault.jpg',
-      summary: ''
-    },
-    {
       id: 2,
       title: '폭싹 속았수다',
       platform: 'Netflix',
