@@ -129,5 +129,16 @@
   <script src="supabase-client.js"></script>
   <script src="auth.js"></script>
   <script src="app.js"></script>
+  <script>
+    /* 비로그인 상태에서 결제 완료 버튼 클릭 차단 (app.js보다 먼저 가로채기) */
+    document.addEventListener('click', function (e) {
+      const btn = e.target.closest('#btnCompleteCheckout');
+      if (!btn) return;
+      if (typeof window.moaRequireLogin === 'function' && !window.moaRequireLogin('MoA Pass 구독')) {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+      }
+    }, true);
+  </script>
 </body>
 </html>
