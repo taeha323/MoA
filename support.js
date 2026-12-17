@@ -200,21 +200,28 @@
       };
 
       const sb = window.moaSupabase || window.supabaseClient || window._supabase;
+      let dbErrorMsg = '';
       if (sb && typeof sb.from === 'function') {
         try {
-          await sb.from('support_inquiries').insert({
+          const { error } = await sb.from('support_inquiries').insert({
             category: record.category,
             subject: record.subject,
             email: record.email,
             content: record.content
           });
-        } catch (err) {}
+          if (error) dbErrorMsg = error.message;
+        } catch (err) {
+          dbErrorMsg = err.message || String(err);
+        }
+      } else {
+        dbErrorMsg = 'Supabase 클라이언트를 찾을 수 없습니다.';
       }
 
       saveLocalInquiry(record);
-      msg.textContent = '✓ 정상적으로 접수되었습니다. 빠르게 확인 후 답변드리겠습니다.';
+      msg.textContent = dbErrorMsg
+        ? `⚠️ 로컬에는 저장됐지만 DB 저장 실패: ${dbErrorMsg}`
+        : '✓ DB와 최근 내역에 정상적으로 접수되었습니다.';
       e.target.reset();
-    });
 
     modal.classList.add('is-open');
   }
