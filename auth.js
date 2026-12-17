@@ -1,4 +1,4 @@
-/* auth.js — MoA 구글·카카오 OAuth & 이메일 로그인/로그아웃/회원가입 상태 관리 */
+/* auth.js — MoA 구글·카카오 OAuth & 이메일 로그인/로그아웃/구독 상태 연동 */
 (function () {
   const PROFILE_KEY = 'moa_user_profile_v1';
   const SUB_KEY = 'moa_pass_subscribed';
@@ -25,6 +25,20 @@
         localStorage.removeItem(AUTH_SESSION_KEY);
       }
     } catch (e) {}
+  }
+
+  function clearLocalSubscriptionUI() {
+    try {
+      localStorage.removeItem(SUB_KEY);
+    } catch (e) {}
+    document.body.classList.remove('is-subscribed');
+  }
+
+  function enforceLoggedOutSubscriptionState() {
+    const session = getStoredSession();
+    if (!session || (!session.id && !session.email && !session.name)) {
+      clearLocalSubscriptionUI();
+    }
   }
 
   function getAuthRedirectUrl() {
@@ -324,7 +338,8 @@
       const { error } = await sb.auth.signInWithOAuth({
         provider: 'kakao',
         options: {
-          redirectTo: getAuthRedirectUrl()
+          redirectTo: getAuthRedirectUrl(),
+          scopes: 'profile_nickname'
         }
       });
 
@@ -392,6 +407,25 @@
     };
   }
 
+  // 비로그인 상태에서 구독/결제 시 차단하고 로그인 모달 열기
+  window.moaRequireLogin = function (actionLabel) {
+    const session = getStoredSession();
+    if (session && (session.id || session.email || session.name)) {
+      return true;
+    }
+    createAuthModal();
+    if (typeof window.__moaOpenAuthModal === 'function') {
+      window.__moaOpenAuthModal('login');
+      const statusMsg = document.getElementById('moaAuthStatusMsg');
+      if (statusMsg) {
+        statusMsg.textContent = actionLabel
+          ? `${actionLabel} 기능은 로그인 후 이용할 수 있습니다.`
+          : '구독 및 결제는 로그인 후 이용할 수 있습니다.';
+      }
+    }
+    return false;
+  };
+
   async function syncLoggedInUserProfile(user, explicitName) {
     if (!user || !user.id) return;
     const metaName =
@@ -424,26 +458,25 @@
         .maybeSingle();
 
       if (existing) {
-        if (typeof existing.is_subscribed === 'boolean') {
-          localStorage.setItem(SUB_KEY, existing.is_subscribed ? 'true' : 'false');
-          document.body.classList.toggle('is-subscribed', existing.is_subscribed);
-        }
+        const isSub = existing.is_subscribed === true;
+        localStorage.setItem(SUB_KEY, isSub ? 'true' : 'false');
+        document.body.classList.toggle('is-subscribed', isSub);
+
         await sb.from('profiles').upsert({
           id: user.id,
           email: user.email || null,
           name: existing.name || metaName,
-          is_subscribed: typeof existing.is_subscribed === 'boolean'
-            ? existing.is_subscribed
-            : (localStorage.getItem(SUB_KEY) === 'true'),
+          is_subscribed: isSub,
           pip_prefs: existing.pip_prefs || {}
         }, { onConflict: 'id' });
       } else {
+        clearLocalSubscriptionUI();
         await sb.from('profiles').upsert({
           id: user.id,
           email: user.email || null,
           name: metaName,
           role: '수어 학습자 · 미디어 기획',
-          is_subscribed: localStorage.getItem(SUB_KEY) === 'true'
+          is_subscribed: false
         }, { onConflict: 'id' });
       }
     } catch (e) {
@@ -478,7 +511,9 @@
           try { await sb.auth.signOut(); } catch (e) {}
         }
         setStoredSession(null);
+        clearLocalSubscriptionUI();
         renderHeaderAuthUI();
+        window.dispatchEvent(new CustomEvent('moa:auth-changed', { detail: { loggedIn: false } }));
       });
     } else {
       area.innerHTML = `
@@ -494,6 +529,7 @@
   }
 
   async function initAuth() {
+    enforceLoggedOutSubscriptionState();
     renderHeaderAuthUI();
 
     const sb = getSupabase();
@@ -504,6 +540,10 @@
       if (data && data.user) {
         await syncLoggedInUserProfile(data.user);
         renderHeaderAuthUI();
+      } else {
+        setStoredSession(null);
+        clearLocalSubscriptionUI();
+        renderHeaderAuthUI();
       }
     } catch (e) {}
 
@@ -513,6 +553,7 @@
           await syncLoggedInUserProfile(session.user);
         } else if (event === 'SIGNED_OUT') {
           setStoredSession(null);
+          clearLocalSubscriptionUI();
         }
         renderHeaderAuthUI();
       });
