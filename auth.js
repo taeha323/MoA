@@ -1,4 +1,4 @@
-/* auth.js — MoA 구글 OAuth & 로그인/로그아웃/회원가입 상태 관리 */
+/* auth.js — MoA 구글·카카오 OAuth & 이메일 로그인/로그아웃/회원가입 상태 관리 */
 (function () {
   const PROFILE_KEY = 'moa_user_profile_v1';
   const SUB_KEY = 'moa_pass_subscribed';
@@ -102,13 +102,16 @@
         background: rgba(99, 102, 241, 0.28);
         color: #ffffff;
       }
-      .moa-google-btn {
+      .moa-social-group {
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+      }
+      .moa-google-btn,
+      .moa-kakao-btn {
         width: 100%;
         padding: 12px 14px;
         border-radius: 12px;
-        border: 1px solid rgba(255, 255, 255, 0.2);
-        background: #ffffff;
-        color: #0f172a;
         font-size: 14px;
         font-weight: 700;
         cursor: pointer;
@@ -116,10 +119,21 @@
         align-items: center;
         justify-content: center;
         gap: 10px;
-        transition: transform 0.12s ease, opacity 0.12s ease;
+        transition: opacity 0.12s ease;
       }
-      .moa-google-btn:hover {
-        opacity: 0.94;
+      .moa-google-btn {
+        border: 1px solid rgba(255, 255, 255, 0.2);
+        background: #ffffff;
+        color: #0f172a;
+      }
+      .moa-kakao-btn {
+        border: none;
+        background: #FEE500;
+        color: #191919;
+      }
+      .moa-google-btn:hover,
+      .moa-kakao-btn:hover {
+        opacity: 0.92;
       }
       .moa-auth-divider {
         display: flex;
@@ -213,15 +227,24 @@
           <button type="button" class="moa-auth-tab" data-auth-mode="signup">회원가입</button>
         </div>
 
-        <button type="button" class="moa-google-btn" id="moaGoogleLoginBtn">
-          <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
-            <path fill="#4285F4" d="M23.49 12.27c0-.79-.07-1.54-.19-2.27H12v4.51h6.47c-.29 1.5-1.14 2.77-2.4 3.62v3.01h3.88c2.27-2.09 3.54-5.17 3.54-8.77z"/>
-            <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.01c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.26v3.11C3.23 21.31 7.28 24 12 24z"/>
-            <path fill="#FBBC05" d="M5.28 14.28c-.24-.72-.38-1.49-.38-2.28s.14-1.56.38-2.28V6.61H1.26C.46 8.2 0 10.04 0 12s.46 3.8 1.26 5.39l4.02-3.11z"/>
-            <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.28 0 3.23 2.69 1.26 6.61l4.02 3.11c.95-2.85 3.6-4.97 6.72-4.97z"/>
-          </svg>
-          <span>Google 계정으로 계속하기</span>
-        </button>
+        <div class="moa-social-group">
+          <button type="button" class="moa-google-btn" id="moaGoogleLoginBtn">
+            <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
+              <path fill="#4285F4" d="M23.49 12.27c0-.79-.07-1.54-.19-2.27H12v4.51h6.47c-.29 1.5-1.14 2.77-2.4 3.62v3.01h3.88c2.27-2.09 3.54-5.17 3.54-8.77z"/>
+              <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.01c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.26v3.11C3.23 21.31 7.28 24 12 24z"/>
+              <path fill="#FBBC05" d="M5.28 14.28c-.24-.72-.38-1.49-.38-2.28s.14-1.56.38-2.28V6.61H1.26C.46 8.2 0 10.04 0 12s.46 3.8 1.26 5.39l4.02-3.11z"/>
+              <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.28 0 3.23 2.69 1.26 6.61l4.02 3.11c.95-2.85 3.6-4.97 6.72-4.97z"/>
+            </svg>
+            <span>Google 계정으로 계속하기</span>
+          </button>
+
+          <button type="button" class="moa-kakao-btn" id="moaKakaoLoginBtn">
+            <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
+              <path fill="#191919" d="M12 3C6.48 3 2 6.58 2 11c0 2.83 1.85 5.31 4.62 6.72-.2.73-.73 2.64-.84 3.05-.13.51.19.5.4.36.16-.11 2.57-1.74 3.62-2.45.72.1 1.46.15 2.2.15 5.52 0 10-3.58 10-8s-4.48-8-10-8z"/>
+            </svg>
+            <span>카카오로 계속하기</span>
+          </button>
+        </div>
 
         <div class="moa-auth-divider">또는 이메일로 계속하기</div>
 
@@ -247,6 +270,7 @@
     const statusMsg = document.getElementById('moaAuthStatusMsg');
     const form = document.getElementById('moaEmailAuthForm');
     const googleBtn = document.getElementById('moaGoogleLoginBtn');
+    const kakaoBtn = document.getElementById('moaKakaoLoginBtn');
 
     function setMode(nextMode) {
       mode = nextMode;
@@ -284,8 +308,28 @@
         }
       });
 
-      if (error) {
-        if (statusMsg) statusMsg.textContent = `Google 로그인 오류: ${error.message}`;
+      if (error && statusMsg) {
+        statusMsg.textContent = `Google 로그인 오류: ${error.message}`;
+      }
+    });
+
+    kakaoBtn?.addEventListener('click', async () => {
+      const sb = getSupabase();
+      if (!sb || !sb.auth || typeof sb.auth.signInWithOAuth !== 'function') {
+        if (statusMsg) statusMsg.textContent = 'Supabase Auth 연결을 확인해 주세요.';
+        return;
+      }
+
+      if (statusMsg) statusMsg.textContent = '카카오 로그인 화면으로 이동 중...';
+      const { error } = await sb.auth.signInWithOAuth({
+        provider: 'kakao',
+        options: {
+          redirectTo: getAuthRedirectUrl()
+        }
+      });
+
+      if (error && statusMsg) {
+        statusMsg.textContent = `카카오 로그인 오류: ${error.message}`;
       }
     });
 
@@ -352,7 +396,7 @@
     if (!user || !user.id) return;
     const metaName =
       explicitName ||
-      (user.user_metadata && (user.user_metadata.full_name || user.user_metadata.name)) ||
+      (user.user_metadata && (user.user_metadata.full_name || user.user_metadata.name || user.user_metadata.preferred_username)) ||
       (user.email ? user.email.split('@')[0] : 'MoA 회원');
 
     setStoredSession({
