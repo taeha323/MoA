@@ -1,4 +1,4 @@
-/* support.js — MoA 푸터 고객센터·파트너 메뉴 실제 구동 (캡처 단계 가로채기 포함 전체 버전) */
+/* support.js — MoA 푸터 고객센터·파트너 메뉴 실제 구동 (Supabase 오류 진단 포함 완성본) */
 (function () {
   const INQUIRY_STORAGE_KEY = 'moa_support_inquiries_v1';
 
@@ -222,6 +222,7 @@
         ? `⚠️ 로컬에는 저장됐지만 DB 저장 실패: ${dbErrorMsg}`
         : '✓ DB와 최근 내역에 정상적으로 접수되었습니다.';
       e.target.reset();
+    });
 
     modal.classList.add('is-open');
   }
